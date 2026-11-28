@@ -272,8 +272,8 @@ async def get_patient_segments(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
     from datetime import timedelta
 
     now = datetime.now(timezone.utc)
-    three_months_ago = now - timedelta(days=91)
     six_months_ago = now - timedelta(days=182)
+    twelve_months_ago = now - timedelta(days=365)
 
     sql = text("""
         WITH last_appt_visit AS (
@@ -383,9 +383,9 @@ async def get_patient_segments(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
         # Con cita próxima agendada está al día, aunque su última visita sea vieja
         if row.has_upcoming:
             active.append(patient_data)
-        elif last_known is None or last_known < six_months_ago:
+        elif last_known is None or last_known < twelve_months_ago:
             dormant.append(patient_data)
-        elif last_known < three_months_ago:
+        elif last_known < six_months_ago:
             pending_review.append(patient_data)
         else:
             active.append(patient_data)
