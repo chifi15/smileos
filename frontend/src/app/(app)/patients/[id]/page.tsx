@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { normalizeSearch } from "@/lib/utils";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { differenceInYears, parseISO, format } from "date-fns";
@@ -23,12 +24,15 @@ import {
   X,
   NotebookPen,
   History,
+  Package,
+  Plus,
+  Check,
 } from "lucide-react";
 import { usePatient, useDeactivatePatient, useDeletePatientPermanent } from "@/hooks/usePatients";
 import { useCreateTransaction, useExchangeRate, useDoctors } from "@/hooks/useFinances";
 import { useCostTreatments, useCostProducts, type ApiTreatment } from "@/hooks/useCostos";
 import { useRewardsConfig } from "@/hooks/useRewards";
-import { colorForProduct, materialColor } from "@/lib/material-colors";
+import { colorForProduct, materialColor, altFinanceColor } from "@/lib/material-colors";
 import { getMaterialsForSpec, autoSelectAltGroups, calcOpCost, type UsedMaterial } from "@/lib/finance-cost";
 import { useClinicFeatures } from "@/hooks/useSettings";
 import {
@@ -89,6 +93,8 @@ function QuickPaymentModal({
   const [ctId, setCtId] = useState("");
   const [aptId, setAptId] = useState("");
   const [usedMaterials, setUsedMaterials] = useState<UsedMaterial[] | null>(null);
+  const [addMatOpen, setAddMatOpen] = useState(false);
+  const [addMatSearch, setAddMatSearch] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [sessions, setSessions] = useState("1");
   const [scaleFees, setScaleFees] = useState(true);
@@ -368,40 +374,121 @@ function QuickPaymentModal({
             </div>
           )}
 
-          {/* Materials list */}
-          {usedMaterials !== null && usedMaterials.length > 0 && (
-            <div>
-              <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">
-                Materiales utilizados
-              </label>
-              <div className="space-y-1 max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-600 p-2">
-                {usedMaterials.map((m, i) => {
-                  const p = products.find((pr) => pr.id === m.productId);
-                  const markColor = materialColor(colorForProduct(treatment, m.productId));
-                  return (
-                    <div key={i} className={`flex items-center gap-2 text-xs rounded ${markColor ? `${markColor.row} border-l-4 ${markColor.border} pl-1.5 py-0.5` : ""}`}>
-                      <span className="flex-1 truncate text-slate-700 dark:text-gray-300">
-                        {markColor && <span title={markColor.label} className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${markColor.dot}`} />}
-                        {p?.name ?? m.productId}
-                        {m.altGroup && <span className="ml-1 text-slate-400">[alt]</span>}
-                      </span>
-                      <span className="text-slate-400 shrink-0">×</span>
-                      <MaterialQtyInput
-                        value={m.qty}
-                        onChange={(v) =>
-                          setUsedMaterials((prev) => prev ? prev.map((x, j) => (j === i ? { ...x, qty: v } : x)) : prev)
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setUsedMaterials((prev) => prev ? prev.filter((_, j) => j !== i) : prev)}
-                        className="text-red-400 hover:text-red-600 shrink-0"
+          {/* Materiales a descontar del inventario (igual que en Finanzas) */}
+          {usedMaterials !== null && (
+            <div className="rounded-xl border border-slate-200 dark:border-gray-600 overflow-hidden">
+              <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-gray-700">
+                <Package size={14} className="text-slate-400 dark:text-gray-500" />
+                <span className="text-xs font-semibold text-slate-700 dark:text-gray-300">
+                  Materiales a descontar del inventario
+                </span>
+                <span className="rounded-full bg-slate-100 dark:bg-gray-700 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:text-gray-400">
+                  {usedMaterials.length}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-50 dark:divide-gray-700 max-h-64 overflow-y-auto">
+                {usedMaterials.some((m) => m.altGroup) && (
+                  <p className="px-4 py-2.5 text-[10px] text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 border-b border-orange-100 dark:border-orange-800/30">
+                    Materiales con <strong>Alt</strong> son alternativos entre sí — elimina los que no usaste. Si dejas todos, se descuenta automáticamente el más caro del grupo.
+                  </p>
+                )}
+                {usedMaterials.length === 0 ? (
+                  <p className="px-4 py-3 text-xs text-slate-400 dark:text-gray-500 italic">Sin materiales — no se descontará nada del inventario.</p>
+                ) : (
+                  usedMaterials.map((m, i) => {
+                    const p = products.find((pr) => pr.id === m.productId);
+                    const markColor = materialColor(colorForProduct(treatment, m.productId));
+                    return (
+                      <div
+                        key={m.productId}
+                        className={`flex items-center gap-3 px-4 py-2 ${markColor ? `${markColor.row} border-l-4 ${markColor.border}` : m.altGroup ? altFinanceColor(m.altGroup).row : ""}`}
                       >
-                        <Trash2 size={13} />
-                      </button>
+                        <span className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <span className="text-xs text-slate-700 dark:text-gray-300 truncate">
+                            {markColor && <span title={markColor.label} className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${markColor.dot}`} />}
+                            {p?.name ?? m.productId}
+                            {p?.portion_description && (
+                              <span className="text-slate-400 dark:text-gray-500 ml-1">/ {p.portion_description}</span>
+                            )}
+                          </span>
+                          {m.altGroup && (
+                            <span className="flex flex-wrap gap-1">
+                              <span className={`inline-flex items-center rounded px-1 py-0.5 text-[9px] font-semibold border ${altFinanceColor(m.altGroup).badge}`}>
+                                Alt {m.altGroup}
+                              </span>
+                            </span>
+                          )}
+                        </span>
+                        <MaterialQtyInput
+                          value={m.qty}
+                          onChange={(v) =>
+                            setUsedMaterials((prev) => prev ? prev.map((x, j) => (j === i ? { ...x, qty: v } : x)) : prev)
+                          }
+                        />
+                        <span className="text-[10px] text-slate-400 dark:text-gray-500 w-8">
+                          {p?.presentation_unit ?? "u"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setUsedMaterials((prev) => prev ? prev.filter((_, j) => j !== i) : prev)}
+                          className="text-slate-300 hover:text-red-400 transition-colors"
+                          title="Quitar este material"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+
+                {addMatOpen ? (
+                  <div className="px-4 py-3 space-y-2 bg-slate-50 dark:bg-gray-700/50">
+                    <input
+                      autoFocus
+                      placeholder="Buscar producto..."
+                      value={addMatSearch}
+                      onChange={(e) => setAddMatSearch(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-green-500"
+                    />
+                    <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 divide-y divide-slate-50 dark:divide-gray-700">
+                      {products
+                        .filter((pr) => !usedMaterials.some((m) => m.productId === pr.id))
+                        .filter((pr) => normalizeSearch(pr.name).includes(normalizeSearch(addMatSearch)))
+                        .slice(0, 12)
+                        .map((pr) => (
+                          <button
+                            key={pr.id}
+                            type="button"
+                            onClick={() => {
+                              setUsedMaterials((prev) => [...(prev ?? []), { productId: pr.id, qty: 1 }]);
+                              setAddMatOpen(false);
+                              setAddMatSearch("");
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-green-50 dark:hover:bg-gray-700 transition-colors"
+                          >
+                            <Check size={12} className="text-transparent" />
+                            <span className="text-xs text-slate-700 dark:text-gray-300">{pr.name}</span>
+                            <span className="ml-auto text-[10px] text-slate-400 dark:text-gray-500">{pr.portion_description}</span>
+                          </button>
+                        ))}
                     </div>
-                  );
-                })}
+                    <button
+                      type="button"
+                      onClick={() => { setAddMatOpen(false); setAddMatSearch(""); }}
+                      className="text-xs text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAddMatOpen(true)}
+                    className="flex w-full items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors"
+                  >
+                    <Plus size={12} /> Agregar material alternativo
+                  </button>
+                )}
               </div>
             </div>
           )}
