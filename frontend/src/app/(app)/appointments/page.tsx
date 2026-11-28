@@ -1,13 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { CalendarPlus, RefreshCw, Trash2, RotateCcw, X, Link2, Check, Copy, QrCode } from "lucide-react";
+import { es } from "date-fns/locale";
+import { CalendarPlus, RefreshCw, Trash2, RotateCcw, X, Link2, Check, Copy, QrCode, Search } from "lucide-react";
 import { useAppointments, useDeletedAppointments, useRestoreAppointment } from "@/hooks/useAppointments";
 import { useClinicUsers } from "@/hooks/useUsers";
-import { useCalendarEvents, useSyncCalendar, useCalendarStatus } from "@/hooks/useCalendar";
+import { useCalendarEvents, useSyncCalendar, useCalendarStatus, useAgendaSearch } from "@/hooks/useCalendar";
 import { AppointmentFull } from "@/types";
 import { useAuthStore } from "@/stores/auth.store";
 import { useWorkingHours } from "@/hooks/useSettings";
@@ -43,6 +44,69 @@ function currentWeekRange() {
   };
 }
 
+function AgendaSearch({ onPick }: { onPick: (dateStr: string) => void }) {
+  const [text, setText] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]);
+  const { data: results = [], isFetching } = useAgendaSearch(debounced);
+
+  return (
+    <div className="relative">
+      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+      <input
+        value={text}
+        onChange={(e) => { setText(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+        placeholder="Buscar paciente en la agenda..."
+        className="w-64 rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white pl-8 pr-8 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+      {text && (
+        <button
+          type="button"
+          onClick={() => { setText(""); setDebounced(""); setOpen(false); }}
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+        >
+          <X size={14} />
+        </button>
+      )}
+      {open && debounced.length >= 2 && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 z-40 mt-1 w-96 max-h-80 overflow-y-auto rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl">
+            {isFetching && results.length === 0 ? (
+              <div className="flex justify-center py-6"><Spinner /></div>
+            ) : results.length === 0 ? (
+              <p className="px-4 py-5 text-center text-sm text-slate-400 dark:text-gray-500">Sin resultados</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-gray-700">
+                {results.map((r) => (
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => { onPick(format(parseISO(r.start_at), "yyyy-MM-dd")); setOpen(false); }}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-gray-700/60 transition-colors"
+                    >
+                      <span className="min-w-0 truncate text-sm font-medium text-slate-800 dark:text-white">{r.title}</span>
+                      <span className="shrink-0 text-xs text-slate-500 dark:text-gray-400">
+                        {format(parseISO(r.start_at), "d MMM yyyy · HH:mm", { locale: es })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function AppointmentsPageInner() {
   const searchParams = useSearchParams();
   const initialDate = searchParams.get("date") || undefined;
@@ -64,6 +128,7 @@ function AppointmentsPageInner() {
   const [showTrash, setShowTrash] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [gotoDate, setGotoDate] = useState<string | null>(null);
   const user = useAuthStore((s) => s.user);
   const { data: settingsData } = useWorkingHours();
   const clinicSlug = settingsData?.clinic_slug || user?.clinic_slug;
@@ -122,6 +187,7 @@ function AppointmentsPageInner() {
           )}
         </div>
         <div className="flex items-center gap-3">
+          <AgendaSearch onPick={(d) => setGotoDate(`${d}#${Date.now()}`)} />
           {dentists.length > 1 && (
             <Select
               value={dentistFilter}
@@ -224,6 +290,7 @@ function AppointmentsPageInner() {
           onDateClick={setNewApptDateStr}
           onDatesSet={(from, to) => setRange({ from, to })}
           initialDate={initialDate}
+          gotoDate={gotoDate}
         />
       </div>
 

@@ -97,3 +97,25 @@ export function useSyncCalendar(quick = false) {
     onError: () => toast.error("Error al sincronizar el calendario."),
   });
 }
+
+export interface AgendaSearchResult {
+  id: string;
+  source: "gcal" | "appointment";
+  title: string;
+  start_at: string;
+  patient_id: string | null;
+}
+
+export function useAgendaSearch(q: string) {
+  return useQuery({
+    queryKey: ["calendar", "search", q],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ data: AgendaSearchResult[] }>("/api/v1/calendar/search", {
+        params: { q },
+      });
+      return data.data;
+    },
+    enabled: q.trim().length >= 2,
+    staleTime: 1000 * 30,
+  });
+}

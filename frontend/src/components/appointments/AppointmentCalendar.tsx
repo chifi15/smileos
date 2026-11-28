@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import dayGridPlugin from "@fullcalendar/daygrid";
@@ -34,6 +35,8 @@ interface Props {
   onDateClick: (dateStr: string) => void;
   onDatesSet: (dateFrom: string, dateTo: string) => void;
   initialDate?: string;
+  /** Al cambiar, la agenda salta a esa fecha (YYYY-MM-DD; se puede añadir un sufijo para repetir la misma fecha) */
+  gotoDate?: string | null;
 }
 
 function EventContent({ arg }: { arg: EventContentArg }) {
@@ -56,7 +59,12 @@ export default function AppointmentCalendar({
   onDateClick,
   onDatesSet,
   initialDate,
+  gotoDate,
 }: Props) {
+  const calRef = useRef<FullCalendar>(null);
+  useEffect(() => {
+    if (gotoDate) calRef.current?.getApi().gotoDate(gotoDate.slice(0, 10));
+  }, [gotoDate]);
   const { data: gcalColorMap = {} } = useGcalEventColors();
 
   const smileosEvents = appointments.map((appt) => {
@@ -94,6 +102,7 @@ export default function AppointmentCalendar({
   return (
     <div className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden [&_.fc-toolbar-title]:text-base [&_.fc-toolbar-title]:font-semibold [&_.fc-button]:text-sm [&_.fc-button]:capitalize [&_.fc-button-primary]:bg-blue-600 [&_.fc-button-primary]:border-blue-600 [&_.fc-button-primary:not(.fc-button-active)]:bg-white [&_.fc-button-primary:not(.fc-button-active)]:text-slate-700 [&_.fc-button-primary:not(.fc-button-active)]:border-slate-300 [&_.fc-today-button]:bg-white [&_.fc-today-button]:text-slate-700 [&_.fc-today-button]:border-slate-300 [&_.fc-event]:cursor-pointer [&_.fc-event]:rounded-md">
       <FullCalendar
+        ref={calRef}
         plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
         initialView="timeGridWeek"
         initialDate={initialDate || undefined}

@@ -155,6 +155,64 @@ async def get_events(
     return {"success": True, "data": events}
 
 
+@router.get("/search")
+async def search_events(
+    user: Annotated[object, require_permission("view_patients")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    q: str = Query(..., min_length=2, description="Nombre del paciente o texto del evento"),
+):
+    """Busca en toda la agenda (Google Calendar + citas de SmileOS) sin importar la fecha."""
+    from app.models.appointment import Appointment
+    from app.models.patient import Patient
+
+    tokens = [t for t in calendar_service._normalize(q).split() if t]
+    if not tokens:
+        return {"success": True, "data": []}
+
+    def matches(text: str) -> bool:
+        n = calendar_service._normalize(text or "")
+        return all(t in n for t in tokens)
+
+    results: list[dict] = []
+
+    ev_rows = (
+        await db.execute(
+            select(CalendarEvent).where(CalendarEvent.clinic_id == user.clinic_id)
+        )
+    ).scalars().all()
+    for e in ev_rows:
+        if matches(e.title):
+            results.append({
+                "id": f"gcal-{e.id}",
+                "source": "gcal",
+                "title": e.title,
+                "start_at": e.start_at.isoformat(),
+                "patient_id": str(e.patient_id) if e.patient_id else None,
+            })
+
+    ap_rows = (
+        await db.execute(
+            select(Appointment, Patient.first_name, Patient.last_name)
+            .outerjoin(Patient, Patient.id == Appointment.patient_id)
+            .where(Appointment.clinic_id == user.clinic_id, Appointment.deleted_at.is_(None))
+        )
+    ).all()
+    for a, first, last in ap_rows:
+        name = f"{first} {last}".strip() if first else (a.guest_name or "")
+        if name and matches(name):
+            results.append({
+                "id": str(a.id),
+                "source": "appointment",
+                "title": name,
+                "start_at": a.scheduled_at.isoformat(),
+                "patient_id": str(a.patient_id) if a.patient_id else None,
+            })
+
+    now = datetime.now(timezone.utc)
+    results.sort(key=lambda r: abs((datetime.fromisoformat(r["start_at"]) - now).total_seconds()))
+    return {"success": True, "data": results[:40]}
+
+
 class CreateGcalEventBody(BaseModel):
     summary: str
     start_at: datetime
