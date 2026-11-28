@@ -310,6 +310,7 @@ async def get_patient_segments(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
             FROM treatment_plans tp
             JOIN treatment_plan_items tpi ON tpi.treatment_plan_id = tp.id
             WHERE tp.clinic_id = :cid
+              AND tp.deleted_at IS NULL
               AND tp.status IN ('active', 'on_hold')
               AND tpi.status NOT IN ('completed', 'cancelled')
         )

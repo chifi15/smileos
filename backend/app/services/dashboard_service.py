@@ -440,7 +440,7 @@ async def get_treatment_stats(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
             TreatmentPlan.status,
             func.count(TreatmentPlan.id).label("count"),
         )
-        .where(TreatmentPlan.clinic_id == clinic_id)
+        .where(TreatmentPlan.clinic_id == clinic_id, TreatmentPlan.deleted_at.is_(None))
         .group_by(TreatmentPlan.status)
     )
 
