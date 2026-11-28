@@ -460,7 +460,7 @@ export default function PatientSegmentsPage() {
             />
             <SegmentCard
               label="Al día"
-              description="Visitaron la clínica en los últimos 6 meses"
+              description="Visitaron la clínica en los últimos 3 meses"
               count={data!.active.count}
               patients={data!.active.patients}
               color="green"
@@ -469,7 +469,7 @@ export default function PatientSegmentsPage() {
             />
             <SegmentCard
               label="Revisión pendiente"
-              description="Sin visita en los últimos 6 a 12 meses"
+              description="Sin visita en los últimos 3 a 6 meses"
               count={data!.pending_review.count}
               patients={data!.pending_review.patients}
               color="yellow"
@@ -478,7 +478,7 @@ export default function PatientSegmentsPage() {
             />
             <SegmentCard
               label="Paciente dormido"
-              description="Sin visita en más de 12 meses o sin historial de visitas"
+              description="Sin visita en más de 6 meses"
               count={data!.dormant.count}
               patients={data!.dormant.patients}
               color="slate"
