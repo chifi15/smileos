@@ -556,7 +556,12 @@ export default function DashboardPage() {
                 </div>
                 <div className="space-y-2">
                   {(Object.keys(REWARDS_LEVEL_LABELS) as RewardsLevel[]).map((level) => (
-                    <div key={level} className="flex items-center justify-between">
+                    <Link
+                      key={level}
+                      href="/rewards"
+                      title="Ver pacientes de este nivel"
+                      className="flex items-center justify-between rounded-lg -mx-2 px-2 py-0.5 hover:bg-slate-50 dark:hover:bg-gray-700/50 transition-colors"
+                    >
                       <Badge
                         label={REWARDS_LEVEL_LABELS[level]}
                         className={REWARDS_LEVEL_COLORS[level]}
@@ -564,7 +569,7 @@ export default function DashboardPage() {
                       <span className="text-sm font-medium text-slate-700 dark:text-gray-300">
                         {stats.smile_rewards.by_level[level]}
                       </span>
-                    </div>
+                    </Link>
                   ))}
                 </div>
                 <div className="mt-3 pt-3 border-t border-slate-100 dark:border-gray-700 flex justify-between text-xs text-slate-500 dark:text-gray-400">

@@ -61,11 +61,11 @@ const LEVEL_ICONS: Record<string, string> = {
 };
 
 const LEVEL_BADGE_COLORS: Record<string, string> = {
-  starter: "bg-slate-100 border-slate-200 text-slate-600",
-  bronze: "bg-amber-50 border-amber-200 text-amber-800",
+  starter: "bg-slate-100 dark:bg-gray-700 border-slate-200 dark:border-gray-600 text-slate-600 dark:text-gray-300",
+  bronze: "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300",
   silver: "bg-gray-100 border-gray-200 text-gray-700",
-  gold: "bg-yellow-50 border-yellow-200 text-yellow-800",
-  diamond: "bg-violet-50 border-violet-200 text-violet-800",
+  gold: "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-300",
+  diamond: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800 text-violet-800 dark:text-violet-300",
 };
 
 const adjustTypeOptions = [
@@ -168,7 +168,7 @@ function ProgramInfoPanel() {
           <Star size={16} className="text-yellow-500" />
           <span className="font-semibold text-slate-800 dark:text-white text-sm">Cómo funciona el programa</span>
         </div>
-        {open ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+        {open ? <ChevronUp size={16} className="text-slate-400 dark:text-gray-500" /> : <ChevronDown size={16} className="text-slate-400 dark:text-gray-500" />}
       </button>
 
       {open && (
@@ -232,7 +232,7 @@ function ProgramInfoPanel() {
                   {autoTypes.map((entry) => (
                     <div key={entry.key} className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800">
                       <span className="text-sm text-slate-700 dark:text-gray-300">{entry.label}</span>
-                      <span className="text-sm font-semibold text-green-600">+{entry.points} pts</span>
+                      <span className="text-sm font-semibold text-green-600 dark:text-green-400">+{entry.points} pts</span>
                     </div>
                   ))}
                 </div>
@@ -249,7 +249,7 @@ function ProgramInfoPanel() {
                     {manualTypes.map((entry) => (
                       <div key={entry.key} className="flex items-center justify-between px-3 py-2 bg-white dark:bg-gray-800">
                         <span className="text-sm text-slate-700 dark:text-gray-300">{entry.label}</span>
-                        <span className="text-sm font-semibold text-violet-600">+{entry.points} pts</span>
+                        <span className="text-sm font-semibold text-violet-600 dark:text-violet-400">+{entry.points} pts</span>
                       </div>
                     ))}
                   </div>
@@ -347,7 +347,7 @@ export default function PatientRewardsPage() {
           <div className="rounded-xl bg-white dark:bg-gray-800 p-6 shadow-sm border border-slate-100 dark:border-gray-700">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-yellow-50">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-yellow-50 dark:bg-yellow-900/20">
                   <Star size={28} className="text-yellow-500" />
                 </div>
                 <div>
@@ -403,7 +403,7 @@ export default function PatientRewardsPage() {
             {loadingTx ? (
               <div className="flex justify-center py-10"><Spinner /></div>
             ) : transactions.length === 0 ? (
-              <div className="py-10 text-center text-sm text-slate-400">
+              <div className="py-10 text-center text-sm text-slate-400 dark:text-gray-500">
                 Sin transacciones registradas.
               </div>
             ) : (
@@ -415,8 +415,8 @@ export default function PatientRewardsPage() {
                         className={cn(
                           "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
                           tx.points > 0
-                            ? "bg-green-50 text-green-600"
-                            : "bg-red-50 text-red-500"
+                            ? "bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400"
+                            : "bg-red-50 dark:bg-red-900/20 text-red-500"
                         )}
                       >
                         {tx.points > 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
@@ -433,7 +433,7 @@ export default function PatientRewardsPage() {
                         <p
                           className={cn(
                             "text-sm font-semibold",
-                            tx.points > 0 ? "text-green-600" : "text-red-500"
+                            tx.points > 0 ? "text-green-600 dark:text-green-400" : "text-red-500"
                           )}
                         >
                           {tx.points > 0 ? "+" : ""}{tx.points}

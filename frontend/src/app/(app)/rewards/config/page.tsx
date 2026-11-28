@@ -61,7 +61,7 @@ function PointRow({
     <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-800">
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-slate-800 dark:text-white">{entry.label}</p>
-        <p className={`text-xs ${entry.trigger === "auto" ? "text-amber-600" : entry.is_system ? "text-violet-500" : "text-violet-600"}`}>
+        <p className={`text-xs ${entry.trigger === "auto" ? "text-amber-600 dark:text-amber-400" : entry.is_system ? "text-violet-500" : "text-violet-600 dark:text-violet-400"}`}>
           {entry.trigger === "auto" ? "Automático" : entry.is_system ? "Manual" : "Manual · Personalizado"}
         </p>
       </div>
@@ -75,13 +75,13 @@ function PointRow({
             onChange={(e) => onChange(entry.key, parseInt(e.target.value, 10) || 0)}
             className={[
               "w-20 rounded-lg border px-2 py-1.5 text-right text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-yellow-400",
-              changed ? "border-yellow-400 bg-yellow-50 text-yellow-800" : "border-slate-200 bg-slate-50 text-slate-800",
+              changed ? "border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-300" : "border-slate-200 dark:border-gray-600 bg-slate-50 dark:bg-gray-700/50 text-slate-800 dark:text-white",
             ].join(" ")}
           />
-          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">pts</span>
+          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-gray-500 pointer-events-none">pts</span>
         </div>
         {!entry.is_system && onDelete ? (
-          <button onClick={() => onDelete(entry.key)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+          <button onClick={() => onDelete(entry.key)} className="p-1.5 text-slate-400 dark:text-gray-500 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
             <Trash2 size={15} />
           </button>
         ) : (
@@ -128,7 +128,7 @@ function AddCustomTypeForm({ onAdd }: { onAdd: (key: string, label: string, poin
             placeholder="Pts"
             className="w-full rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-white px-2 py-2 text-right text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400"
           />
-          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">pts</span>
+          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-gray-500 pointer-events-none">pts</span>
         </div>
         <Button size="sm" variant="secondary" onClick={handleAdd} disabled={!label.trim() || !points}>
           <Plus size={14} />
@@ -146,11 +146,11 @@ const LEVEL_ICONS_MAP: Record<string, string> = {
 };
 
 const LEVEL_COLORS: Record<string, string> = {
-  starter: "bg-slate-50 border-slate-200",
-  bronze: "bg-amber-50 border-amber-200",
+  starter: "bg-slate-50 dark:bg-gray-700/50 border-slate-200 dark:border-gray-600",
+  bronze: "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800",
   silver: "bg-gray-50 border-gray-200",
-  gold: "bg-yellow-50 border-yellow-200",
-  diamond: "bg-violet-50 border-violet-200",
+  gold: "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800",
+  diamond: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800",
 };
 
 function LevelBenefitsEditor({
@@ -193,10 +193,10 @@ function LevelBenefitsEditor({
               onChange={(e) => onDiscountChange(lvl.level, parseInt(e.target.value, 10) || 0)}
               className={[
                 "w-16 rounded-lg border px-2 py-1 text-right text-sm font-bold focus:outline-none focus:ring-2 focus:ring-yellow-400",
-                discountChanged ? "border-yellow-400 bg-yellow-50 text-yellow-800" : "border-slate-200 bg-white text-slate-800",
+                discountChanged ? "border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-300" : "border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 text-slate-800 dark:text-white",
               ].join(" ")}
             />
-            <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">%</span>
+            <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-gray-500 pointer-events-none">%</span>
           </div>
         </div>
       </div>
@@ -209,7 +209,7 @@ function LevelBenefitsEditor({
             <span className="flex-1 text-sm text-slate-700 dark:text-gray-300">{perk}</span>
             <button
               onClick={() => onDeletePerk(lvl.level, i)}
-              className="text-slate-300 hover:text-red-400 transition-colors shrink-0"
+              className="text-slate-300 dark:text-gray-600 hover:text-red-400 transition-colors shrink-0"
             >
               <Trash2 size={13} />
             </button>
@@ -388,7 +388,7 @@ export default function RewardsConfigPage() {
 
             <div>
               <div className="flex items-center gap-2 px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-100 dark:border-amber-800/30">
-                <Zap size={13} className="text-amber-600" />
+                <Zap size={13} className="text-amber-600 dark:text-amber-400" />
                 <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wide">
                   Automáticos — se otorgan solos al completar acciones
                 </p>
@@ -400,9 +400,9 @@ export default function RewardsConfigPage() {
               </div>
             </div>
 
-            <div className="border-t border-slate-100">
+            <div className="border-t border-slate-100 dark:border-gray-700">
               <div className="flex items-center gap-2 px-4 py-2.5 bg-violet-50 dark:bg-violet-900/20 border-b border-violet-100 dark:border-violet-800/30">
-                <Hand size={13} className="text-violet-600" />
+                <Hand size={13} className="text-violet-600 dark:text-violet-400" />
                 <p className="text-xs font-semibold text-violet-700 dark:text-violet-400 uppercase tracking-wide">
                   Manuales — el dentista los otorga según su criterio
                 </p>
@@ -443,10 +443,10 @@ export default function RewardsConfigPage() {
                         onChange={(e) => handleLevelChange(lvl.level, parseInt(e.target.value, 10) || 0)}
                         className={[
                           "w-full rounded-lg border px-2 py-1.5 text-right text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-yellow-400 disabled:opacity-50 disabled:cursor-not-allowed",
-                          changed ? "border-yellow-400 bg-yellow-50 text-yellow-800" : "border-slate-200 bg-slate-50 text-slate-800",
+                          changed ? "border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-300" : "border-slate-200 dark:border-gray-600 bg-slate-50 dark:bg-gray-700/50 text-slate-800 dark:text-white",
                         ].join(" ")}
                       />
-                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">pts</span>
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 dark:text-gray-500 pointer-events-none">pts</span>
                     </div>
                   </div>
                 );
@@ -455,11 +455,11 @@ export default function RewardsConfigPage() {
           </div>
 
           {/* Sección 3: Beneficios por nivel */}
-          <div className="rounded-xl bg-white shadow-sm border border-slate-100 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100">
+          <div className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-gray-700">
               <div className="flex items-center gap-2">
                 <Gift size={16} className="text-yellow-500" />
-                <h2 className="font-semibold text-slate-800">Beneficios por nivel</h2>
+                <h2 className="font-semibold text-slate-800 dark:text-white">Beneficios por nivel</h2>
               </div>
               <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
                 Define el descuento y los beneficios que obtiene el paciente en cada nivel.

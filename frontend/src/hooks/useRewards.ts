@@ -133,3 +133,22 @@ export function useUpdateRewardsConfig(onSuccess?: () => void) {
     },
   });
 }
+
+export interface RewardsLevelPatient {
+  patient_id: string;
+  full_name: string;
+  phone: string | null;
+  total_points: number;
+}
+
+export function useRewardsPatientsByLevel() {
+  return useQuery({
+    queryKey: ["rewards", "patients-by-level"],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ data: Record<string, RewardsLevelPatient[]> }>(
+        "/api/v1/rewards/patients-by-level"
+      );
+      return data.data;
+    },
+  });
+}

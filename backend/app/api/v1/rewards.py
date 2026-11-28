@@ -207,3 +207,40 @@ async def get_levels_info(
     """Compatibilidad: retorna config completa en formato legado."""
     data = await rewards_service.get_rewards_config(db, user.clinic_id)
     return {"success": True, "data": data}
+
+
+@levels_router.get("/patients-by-level")
+async def get_patients_by_level(
+    user: Annotated[object, require_permission("view_rewards")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Pacientes de la clínica agrupados por nivel de Smile Rewards."""
+    from sqlalchemy import select
+    from app.models.rewards import RewardsAccount
+    from app.models.patient import Patient
+
+    rows = (
+        await db.execute(
+            select(
+                RewardsAccount.level,
+                RewardsAccount.total_points,
+                Patient.id,
+                Patient.first_name,
+                Patient.last_name,
+                Patient.phone,
+            )
+            .join(Patient, Patient.id == RewardsAccount.patient_id)
+            .where(RewardsAccount.clinic_id == user.clinic_id, Patient.is_active == True)  # noqa: E712
+            .order_by(RewardsAccount.total_points.desc(), Patient.first_name)
+        )
+    ).all()
+
+    data: dict[str, list] = {k: [] for k in ("starter", "bronze", "silver", "gold", "diamond")}
+    for r in rows:
+        data.setdefault(r.level, []).append({
+            "patient_id": str(r.id),
+            "full_name": f"{r.first_name} {r.last_name}".strip(),
+            "phone": r.phone,
+            "total_points": r.total_points,
+        })
+    return {"success": True, "data": data}
