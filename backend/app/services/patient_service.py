@@ -305,6 +305,16 @@ async def get_patient_segments(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
             ) combined
             GROUP BY patient_id
         ),
+        upcoming AS (
+            SELECT DISTINCT patient_id FROM (
+                SELECT patient_id FROM calendar_events
+                WHERE clinic_id = :cid AND patient_id IS NOT NULL AND start_at >= NOW()
+                UNION ALL
+                SELECT patient_id FROM appointments
+                WHERE clinic_id = :cid AND patient_id IS NOT NULL
+                  AND scheduled_at >= NOW() AND status NOT IN ('cancelled', 'no_show')
+            ) u
+        ),
         incomplete_tx AS (
             SELECT DISTINCT tp.patient_id
             FROM treatment_plans tp
@@ -322,9 +332,12 @@ async def get_patient_segments(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
             p.patient_number,
             p.first_visit_date,
             lv.last_completed AS last_visit,
+            p.created_at,
+            CASE WHEN up.patient_id IS NOT NULL THEN true ELSE false END AS has_upcoming,
             CASE WHEN itx.patient_id IS NOT NULL THEN true ELSE false END AS has_incomplete_treatment
         FROM patients p
         LEFT JOIN last_visit lv ON lv.patient_id = p.id
+        LEFT JOIN upcoming up ON up.patient_id = p.id
         LEFT JOIN incomplete_tx itx ON itx.patient_id = p.id
         WHERE p.clinic_id = :cid AND p.is_active = true
         ORDER BY p.patient_number ASC NULLS LAST
@@ -362,7 +375,15 @@ async def get_patient_segments(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
                 tzinfo=timezone.utc,
             )
 
-        if last_known is None or last_known < twelve_months_ago:
+        # Sin ninguna visita registrada: se cuenta desde que se creó el paciente
+        # (un paciente recién registrado no está "dormido")
+        if last_known is None and row.created_at:
+            last_known = row.created_at
+
+        # Con cita próxima agendada está al día, aunque su última visita sea vieja
+        if row.has_upcoming:
+            active.append(patient_data)
+        elif last_known is None or last_known < twelve_months_ago:
             dormant.append(patient_data)
         elif last_known < six_months_ago:
             pending_review.append(patient_data)
