@@ -19,9 +19,6 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   Calendar,
-  CheckCircle2,
-  Clock,
-  UserX,
   Users,
   ClipboardList,
   Star,
@@ -407,10 +404,6 @@ export default function DashboardPage() {
   const today = format(new Date(), "EEEE d 'de' MMMM 'de' yyyy", { locale: es });
   const todayCapitalized = today.charAt(0).toUpperCase() + today.slice(1);
 
-  const pending = stats
-    ? stats.today.scheduled + stats.today.confirmed + stats.today.in_progress
-    : 0;
-
   return (
     <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
       {/* Page header */}
@@ -440,36 +433,14 @@ export default function DashboardPage() {
         </div>
       ) : stats ? (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {/* Stats */}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
             <StatCard
               icon={Calendar}
               label="Citas hoy"
               value={stats.today.total}
               color="bg-blue-50 text-blue-600"
             />
-            <StatCard
-              icon={CheckCircle2}
-              label="Completadas"
-              value={stats.today.completed}
-              color="bg-green-50 text-green-600"
-            />
-            <StatCard
-              icon={Clock}
-              label="Pendientes"
-              value={pending}
-              sub={`${stats.today.in_progress} en progreso`}
-              color="bg-amber-50 text-amber-600"
-            />
-            <StatCard
-              icon={UserX}
-              label="No asistió"
-              value={stats.today.no_show}
-              color="bg-rose-50 text-rose-600"
-            />
-          </div>
-
-          {/* Monthly stats */}
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard
               icon={CalendarDays}
               label="Atenciones del mes"
@@ -490,14 +461,14 @@ export default function DashboardPage() {
               icon={Repeat2}
               label="Pacientes que regresaron"
               value={stats.monthly.pacientes_regresaron_mes}
-              sub="Con cita este mes y visita previa"
+              sub="Vinieron este mes y ya habían venido antes"
               color="bg-indigo-50 text-indigo-600"
             />
             <StatCard
               icon={UserPlus}
               label="Pacientes nuevos"
               value={stats.monthly.pacientes_nuevos_mes}
-              sub="Primera visita este mes"
+              sub="Su primera visita fue este mes"
               color="bg-emerald-50 text-emerald-600"
               onClick={() => setShowNewPatientsHistory(true)}
             />

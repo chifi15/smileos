@@ -192,85 +192,84 @@ async def get_monthly_appointment_stats(db: AsyncSession, clinic_id: uuid.UUID) 
     }
 
 
+def _today_local_date():
+    return datetime.now(CLINIC_TZ).date()
+
+
+def _first_last_visits_subq(clinic_id: uuid.UUID):
+    """Por paciente: fecha de su primera y última visita (hasta hoy).
+
+    Una "visita" es una cita no cancelada / no-show, o un ingreso registrado en
+    Finanzas vinculado al paciente. Así el dashboard funciona tanto si la clínica
+    usa la agenda como si solo registra los cobros en Finanzas.
+    """
+    today = _today_local_date()
+
+    appt_visits = select(
+        Appointment.patient_id.label("pid"),
+        cast(func.timezone("America/Managua", Appointment.scheduled_at), Date).label("d"),
+    ).where(
+        Appointment.clinic_id == clinic_id,
+        Appointment.patient_id.isnot(None),
+        Appointment.status.not_in(["cancelled", "no_show"]),
+    )
+
+    fin_visits = select(
+        FinanceTransaction.patient_id.label("pid"),
+        FinanceTransaction.transaction_date.label("d"),
+    ).where(
+        FinanceTransaction.clinic_id == clinic_id,
+        FinanceTransaction.type == "ingreso",
+        FinanceTransaction.patient_id.isnot(None),
+    )
+
+    visits = appt_visits.union_all(fin_visits).subquery("visits")
+    return (
+        select(
+            visits.c.pid.label("pid"),
+            func.min(visits.c.d).label("first_d"),
+            func.max(visits.c.d).label("last_d"),
+        )
+        .where(visits.c.d <= today)
+        .group_by(visits.c.pid)
+        .subquery("patient_visits")
+    )
+
+
 async def get_new_patients_by_month(
     db: AsyncSession, clinic_id: uuid.UUID, months: int = 12
 ) -> list[dict]:
     """Nuevos pacientes (primera visita) agrupados por mes, últimos N meses."""
     now_local = datetime.now(CLINIC_TZ)
 
-    # Calcular inicio de la ventana
     m, y = now_local.month, now_local.year
     for _ in range(months - 1):
         m -= 1
         if m == 0:
             m = 12
             y -= 1
-    window_start_local = now_local.replace(
-        year=y, month=m, day=1, hour=0, minute=0, second=0, microsecond=0
-    )
-    window_start_utc = window_start_local.astimezone(timezone.utc)
+    window_start = now_local.date().replace(year=y, month=m, day=1)
 
-    # Subconsulta: fecha mínima de cita por paciente (ignorando canceladas)
-    first_appt_subq = (
-        select(
-            Appointment.patient_id.label("patient_id"),
-            func.min(Appointment.scheduled_at).label("first_at"),
+    pv = _first_last_visits_subq(clinic_id)
+    rows = (
+        await db.execute(
+            select(Patient.id, Patient.full_name, Patient.phone, pv.c.first_d)
+            .join(pv, Patient.id == pv.c.pid)
+            .where(Patient.clinic_id == clinic_id, pv.c.first_d >= window_start)
+            .order_by(pv.c.first_d)
         )
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.status.not_in(["cancelled"]),
-        )
-        .group_by(Appointment.patient_id)
-        .subquery()
-    )
+    ).all()
 
-    stmt = (
-        select(
-            Patient.id,
-            Patient.full_name,
-            Patient.phone,
-            first_appt_subq.c.first_at,
-            Appointment.appointment_type,
-        )
-        .join(first_appt_subq, Patient.id == first_appt_subq.c.patient_id)
-        .join(
-            Appointment,
-            and_(
-                Appointment.patient_id == first_appt_subq.c.patient_id,
-                Appointment.scheduled_at == first_appt_subq.c.first_at,
-                Appointment.clinic_id == clinic_id,
-                Appointment.status.not_in(["cancelled"]),
-            ),
-        )
-        .where(
-            Patient.clinic_id == clinic_id,
-            first_appt_subq.c.first_at >= window_start_utc,
-        )
-        .order_by(first_appt_subq.c.first_at)
-    )
-    rows = (await db.execute(stmt)).all()
-
-    # Agrupar por año/mes (deduplicar por si hay citas con exactamente el mismo scheduled_at)
     by_month: dict[tuple[int, int], list] = {}
-    seen_patients: set = set()
     for row in rows:
-        if row.id in seen_patients:
-            continue
-        seen_patients.add(row.id)
-        local_dt = row.first_at.astimezone(CLINIC_TZ)
-        key = (local_dt.year, local_dt.month)
-        if key not in by_month:
-            by_month[key] = []
-        by_month[key].append({
+        by_month.setdefault((row.first_d.year, row.first_d.month), []).append({
             "patient_id": str(row.id),
             "patient_name": row.full_name,
             "phone": row.phone,
-            "first_appointment_date": local_dt.date().isoformat(),
-            "appointment_type": row.appointment_type,
+            "first_appointment_date": row.first_d.isoformat(),
+            "appointment_type": None,
         })
 
-    # Construir lista de N meses más reciente primero, incluir meses sin pacientes
     result = []
     cy, cm = now_local.year, now_local.month
     for _ in range(months):
@@ -289,28 +288,12 @@ async def get_new_patients_by_month(
 
 
 async def get_new_patients_stats(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
-    """Pacientes con primera visita este mes (sin ninguna cita anterior)."""
-    month_start = _month_start_utc()
-
-    previous_patients_subq = (
-        select(func.distinct(Appointment.patient_id))
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.scheduled_at < month_start,
-        )
-        .scalar_subquery()
-    )
+    """Pacientes cuya primera visita (cita o cobro) fue este mes."""
+    month_start = _today_local_date().replace(day=1)
+    pv = _first_last_visits_subq(clinic_id)
 
     new_count = await db.scalar(
-        select(func.count(func.distinct(Appointment.patient_id)))
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.scheduled_at >= month_start,
-            Appointment.status.not_in(["cancelled"]),
-            Appointment.patient_id.not_in(previous_patients_subq),
-        )
+        select(func.count()).select_from(pv).where(pv.c.first_d >= month_start)
     ) or 0
 
     return {"pacientes_nuevos_mes": new_count}
@@ -318,77 +301,41 @@ async def get_new_patients_stats(db: AsyncSession, clinic_id: uuid.UUID) -> dict
 
 async def get_new_patients_list(db: AsyncSession, clinic_id: uuid.UUID) -> list[dict]:
     """Lista de pacientes con primera visita este mes para el modal del dashboard."""
-    month_start = _month_start_utc()
+    month_start = _today_local_date().replace(day=1)
+    pv = _first_last_visits_subq(clinic_id)
 
-    previous_patients_subq = (
-        select(func.distinct(Appointment.patient_id))
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.scheduled_at < month_start,
+    rows = (
+        await db.execute(
+            select(Patient.id, Patient.full_name, Patient.phone, pv.c.first_d)
+            .join(pv, Patient.id == pv.c.pid)
+            .where(Patient.clinic_id == clinic_id, pv.c.first_d >= month_start)
+            .order_by(pv.c.first_d)
         )
-        .scalar_subquery()
-    )
+    ).all()
 
-    result = await db.execute(
-        select(Appointment)
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.scheduled_at >= month_start,
-            Appointment.status.not_in(["cancelled"]),
-            Appointment.patient_id.not_in(previous_patients_subq),
-        )
-        .options(selectinload(Appointment.patient))
-        .order_by(Appointment.scheduled_at)
-    )
-    appointments = list(result.scalars().all())
-
-    seen: set[uuid.UUID] = set()
-    rows = []
-    for appt in appointments:
-        if appt.patient_id in seen:
-            continue
-        seen.add(appt.patient_id)
-        patient = appt.patient
-        local_dt = appt.scheduled_at.astimezone(CLINIC_TZ)
-        rows.append({
-            "patient_id": str(patient.id),
-            "patient_name": patient.full_name,
-            "phone": patient.phone,
-            "first_appointment_date": local_dt.date().isoformat(),
-            "appointment_type": appt.appointment_type,
-            "status": appt.status,
-        })
-    return rows
+    return [
+        {
+            "patient_id": str(r.id),
+            "patient_name": r.full_name,
+            "phone": r.phone,
+            "first_appointment_date": r.first_d.isoformat(),
+            "appointment_type": None,
+            "status": None,
+        }
+        for r in rows
+    ]
 
 
 async def get_returning_patients_stats(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
-    """Pacientes que regresaron este mes: tuvieron cita no cancelada este mes
-    y además tienen al menos una cita completada en un mes anterior."""
-    month_start = _month_start_utc()
+    """Pacientes que regresaron este mes: tuvieron visita este mes y además
+    ya habían venido en un mes anterior."""
+    month_start = _today_local_date().replace(day=1)
+    pv = _first_last_visits_subq(clinic_id)
 
-    # patient_ids con cita activa este mes
-    this_month_subq = (
-        select(func.distinct(Appointment.patient_id))
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.scheduled_at >= month_start,
-            Appointment.status.not_in(["cancelled"]),
-        )
-        .scalar_subquery()
-    )
-
-    # de esos, los que también tuvieron una cita completada antes de este mes
     returning = await db.scalar(
-        select(func.count(func.distinct(Appointment.patient_id)))
-        .where(
-            Appointment.clinic_id == clinic_id,
-            Appointment.patient_id.isnot(None),
-            Appointment.scheduled_at < month_start,
-            Appointment.status == "completed",
-            Appointment.patient_id.in_(this_month_subq),
+        select(func.count()).select_from(pv).where(
+            pv.c.first_d < month_start,
+            pv.c.last_d >= month_start,
         )
     ) or 0
 
