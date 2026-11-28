@@ -27,6 +27,7 @@ async def get_dashboard(
     monthly = await dashboard_service.get_monthly_appointment_stats(db, user.clinic_id)
     returning = await dashboard_service.get_returning_patients_stats(db, user.clinic_id)
     new_patients = await dashboard_service.get_new_patients_stats(db, user.clinic_id)
+    multi = await dashboard_service.get_multi_visit_count(db, user.clinic_id)
 
     return {
         "success": True,
@@ -36,7 +37,7 @@ async def get_dashboard(
             "patients": patients,
             "treatment_plans": treatments,
             "smile_rewards": rewards,
-            "monthly": {**monthly, **returning, **new_patients},
+            "monthly": {**monthly, **returning, **new_patients, **multi},
         },
     }
 
@@ -49,6 +50,16 @@ async def get_new_patients(
     """Pacientes con primera visita este mes."""
     rows = await dashboard_service.get_new_patients_list(db, user.clinic_id)
     return {"success": True, "data": rows}
+
+
+@router.get("/month-patients")
+async def get_month_patients(
+    user: Annotated[object, require_permission("view_dashboard")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Pacientes del mes: nuevos, que regresaron y que vinieron varias veces."""
+    data = await dashboard_service.get_month_patient_visits(db, user.clinic_id)
+    return {"success": True, "data": data}
 
 
 @router.get("/new-patients-history")

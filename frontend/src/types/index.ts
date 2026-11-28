@@ -152,6 +152,7 @@ export interface DashboardStats {
     pacientes_unicos_mes: number;
     pacientes_regresaron_mes: number;
     pacientes_nuevos_mes: number;
+    pacientes_varias_veces_mes: number;
   };
 }
 

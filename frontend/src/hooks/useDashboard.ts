@@ -107,3 +107,31 @@ export function useLowStock() {
     refetchInterval: 5 * 60_000,
   });
 }
+
+export interface MonthPatientVisit {
+  patient_id: string;
+  patient_name: string;
+  phone: string | null;
+  visits_this_month: number;
+  visit_dates: string[];
+  first_visit?: string;
+  last_previous_visit?: string;
+  previous_visits?: number;
+}
+
+export interface MonthPatientsData {
+  nuevos: MonthPatientVisit[];
+  regresaron: MonthPatientVisit[];
+  varias_veces: MonthPatientVisit[];
+}
+
+export function useMonthPatients(enabled: boolean) {
+  return useQuery({
+    queryKey: ["dashboard", "month-patients"],
+    enabled,
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ data: MonthPatientsData }>("/api/v1/dashboard/month-patients");
+      return data.data;
+    },
+  });
+}

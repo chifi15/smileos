@@ -352,6 +352,87 @@ async def get_returning_patients_stats(db: AsyncSession, clinic_id: uuid.UUID) -
     return {"pacientes_regresaron_mes": returning}
 
 
+async def get_multi_visit_count(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
+    detail = await get_month_patient_visits(db, clinic_id)
+    return {"pacientes_varias_veces_mes": len(detail["varias_veces"])}
+
+
+async def get_month_patient_visits(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
+    """Detalle de pacientes del mes en curso: nuevos, que regresaron y que
+    vinieron varias veces (en días distintos). Visita = cita no cancelada/no-show
+    o ingreso registrado en Finanzas."""
+    today = _today_local_date()
+    month_start = today.replace(day=1)
+
+    appt_visits = select(
+        Appointment.patient_id.label("pid"),
+        cast(func.timezone("America/Managua", Appointment.scheduled_at), Date).label("d"),
+    ).where(
+        Appointment.clinic_id == clinic_id,
+        Appointment.patient_id.isnot(None),
+        Appointment.status.not_in(["cancelled", "no_show"]),
+    )
+    fin_visits = select(
+        FinanceTransaction.patient_id.label("pid"),
+        FinanceTransaction.transaction_date.label("d"),
+    ).where(
+        FinanceTransaction.clinic_id == clinic_id,
+        FinanceTransaction.type == "ingreso",
+        FinanceTransaction.patient_id.isnot(None),
+    )
+    visits = appt_visits.union(fin_visits).subquery("visits")  # UNION = días distintos
+
+    month_pids = select(visits.c.pid).where(
+        visits.c.d >= month_start, visits.c.d <= today
+    )
+    rows = (
+        await db.execute(
+            select(visits.c.pid, visits.c.d, Patient.full_name, Patient.phone)
+            .join(Patient, Patient.id == visits.c.pid)
+            .where(visits.c.pid.in_(month_pids), visits.c.d <= today)
+            .order_by(visits.c.d)
+        )
+    ).all()
+
+    patients: dict = {}
+    for r in rows:
+        info = patients.setdefault(r.pid, {
+            "patient_id": str(r.pid),
+            "patient_name": r.full_name,
+            "phone": r.phone,
+            "month_dates": [],
+            "previous_dates": [],
+        })
+        (info["month_dates"] if r.d >= month_start else info["previous_dates"]).append(r.d)
+
+    nuevos, regresaron, varias = [], [], []
+    for info in patients.values():
+        month_dates = info["month_dates"]
+        prev = info["previous_dates"]
+        base = {
+            "patient_id": info["patient_id"],
+            "patient_name": info["patient_name"],
+            "phone": info["phone"],
+            "visits_this_month": len(month_dates),
+            "visit_dates": [d.isoformat() for d in month_dates],
+        }
+        if prev:
+            regresaron.append({
+                **base,
+                "last_previous_visit": prev[-1].isoformat(),
+                "previous_visits": len(prev),
+            })
+        else:
+            nuevos.append({**base, "first_visit": month_dates[0].isoformat()})
+        if len(month_dates) >= 2:
+            varias.append(base)
+
+    nuevos.sort(key=lambda x: x["first_visit"], reverse=True)
+    regresaron.sort(key=lambda x: x["visit_dates"][-1], reverse=True)
+    varias.sort(key=lambda x: (-x["visits_this_month"], x["patient_name"]))
+    return {"nuevos": nuevos, "regresaron": regresaron, "varias_veces": varias}
+
+
 async def get_treatment_stats(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
     """Planes de tratamiento agrupados por estado."""
     rows = await db.execute(
