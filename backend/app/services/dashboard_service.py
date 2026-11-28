@@ -14,6 +14,7 @@ from sqlalchemy import select, func, case, and_, or_, cast, Date, extract
 from sqlalchemy.orm import selectinload
 
 from app.models.appointment import Appointment
+from app.models.calendar import CalendarEvent
 from app.models.patient import Patient
 from app.models.treatment import TreatmentPlan
 from app.models.rewards import RewardsAccount
@@ -55,6 +56,15 @@ async def get_today_stats(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
     )
 
     counts = {row.status: row.count for row in rows}
+    # Eventos de Google Calendar (agenda real de la clínica) que no son citas de SmileOS
+    gcal_count = await db.scalar(
+        select(func.count(CalendarEvent.id)).where(
+            CalendarEvent.clinic_id == clinic_id,
+            CalendarEvent.start_at >= day_start,
+            CalendarEvent.start_at < day_end,
+        )
+    ) or 0
+    counts["scheduled"] = counts.get("scheduled", 0) + gcal_count
     total = sum(counts.values())
     return {
         "total": total,
@@ -442,6 +452,42 @@ async def get_todays_schedule(
             })
         except Exception as exc:
             logger.error("Error serializando cita %s en dashboard: %s", appt.id, exc)
+
+    # Eventos de Google Calendar de hoy (la agenda se arma desde ahí)
+    ev_result = await db.execute(
+        select(CalendarEvent)
+        .where(
+            CalendarEvent.clinic_id == clinic_id,
+            CalendarEvent.start_at >= day_start,
+            CalendarEvent.start_at < day_end,
+        )
+        .options(selectinload(CalendarEvent.patient))
+        .order_by(CalendarEvent.start_at)
+    )
+    for ev in ev_result.scalars().all():
+        try:
+            local_time = ev.start_at.astimezone(CLINIC_TZ)
+            duration = max(int((ev.end_at - ev.start_at).total_seconds() // 60), 0)
+            patient = ev.patient
+            schedule.append({
+                "id": f"gcal-{ev.id}",
+                "scheduled_at": ev.start_at.isoformat(),
+                "scheduled_at_local": local_time.strftime("%H:%M"),
+                "duration_minutes": duration,
+                "appointment_type": None,
+                "status": "scheduled",
+                "patient": {
+                    "id": str(patient.id) if patient else None,
+                    "full_name": patient.full_name if patient else ev.title,
+                    "phone": patient.phone if patient else None,
+                },
+                "dentist": {"id": None, "full_name": "Sin asignar"},
+                "reason": None if patient is None else ev.title,
+            })
+        except Exception as exc:
+            logger.error("Error serializando evento %s en dashboard: %s", ev.id, exc)
+
+    schedule.sort(key=lambda i: i["scheduled_at"])
     return schedule
 
 

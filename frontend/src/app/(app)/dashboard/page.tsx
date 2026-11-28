@@ -520,8 +520,8 @@ export default function DashboardPage() {
                             </span>
                           )}
                           <p className="text-xs text-slate-500 dark:text-gray-400">
-                            {APPOINTMENT_TYPE_LABELS[item.appointment_type]}
-                            {item.reason && ` — ${item.reason}`}
+                            {item.appointment_type && APPOINTMENT_TYPE_LABELS[item.appointment_type]}
+                            {item.reason && `${item.appointment_type ? " — " : ""}${item.reason}`}
                           </p>
                         </div>
                         <Badge

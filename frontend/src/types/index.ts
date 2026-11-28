@@ -523,10 +523,10 @@ export interface ScheduleItem {
   scheduled_at: string;
   scheduled_at_local: string;
   duration_minutes: number;
-  appointment_type: AppointmentType;
+  appointment_type: AppointmentType | null;
   status: AppointmentStatus;
-  patient: { id: string; full_name: string; phone: string | null };
-  dentist: { id: string; full_name: string };
+  patient: { id: string | null; full_name: string; phone: string | null };
+  dentist: { id: string | null; full_name: string };
   reason: string | null;
 }
 

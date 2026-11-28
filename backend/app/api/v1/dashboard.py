@@ -77,6 +77,15 @@ async def get_todays_schedule(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Agenda del día de hoy (sin citas canceladas), ordenada por hora."""
+    # Sincroniza Google Calendar si toca (misma lógica de cooldown que la agenda)
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from app.services import calendar_service
+        d = datetime.now(ZoneInfo("America/Managua")).date().isoformat()
+        await calendar_service.get_events(db, user.clinic_id, d, d, auto_sync=True)
+    except Exception:
+        pass
     schedule = await dashboard_service.get_todays_schedule(db, user.clinic_id)
     return {"success": True, "data": schedule}
 
