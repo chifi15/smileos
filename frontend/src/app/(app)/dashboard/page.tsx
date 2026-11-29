@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useDashboardStats, useTodaySchedule, useMonthlyPatients, useMonthPatients, useLowStock, LowStockItem, MonthlyPatientRow } from "@/hooks/useDashboard";
 import { useAuditFeed } from "@/hooks/useAudit";
 import { useAuthStore } from "@/stores/auth.store";
@@ -74,6 +74,16 @@ function StatCard({
   );
 }
 
+function useCloseOnEscape(onClose: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+}
+
 type ModalMode = "atenciones" | "unicos";
 
 function MonthlyPatientsModal({
@@ -87,6 +97,7 @@ function MonthlyPatientsModal({
   isLoading: boolean;
   onClose: () => void;
 }) {
+  useCloseOnEscape(onClose);
   const title = mode === "atenciones" ? "Atenciones del mes" : "Pacientes únicos del mes";
 
   const displayRows = useMemo(() => {
@@ -102,7 +113,10 @@ function MonthlyPatientsModal({
   }, [rows, mode]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-3xl max-h-[80vh] flex flex-col border border-slate-200 dark:border-gray-700">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-gray-700 shrink-0">
@@ -189,11 +203,15 @@ function fmtDay(iso: string) {
 
 function MonthPatientsModal({ initialTab, onClose }: { initialTab: MonthTab; onClose: () => void }) {
   const [tab, setTab] = useState<MonthTab>(initialTab);
+  useCloseOnEscape(onClose);
   const { data, isLoading, isError } = useMonthPatients(true);
   const rows = data?.[tab] ?? [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-slate-200 dark:border-gray-700">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-gray-700 shrink-0">
           <div>
