@@ -24,6 +24,11 @@ from app.models.costos import CostProduct
 CLINIC_TZ = ZoneInfo("America/Managua")
 
 
+def _patient_full_name():
+    """Patient.full_name es una @property de Python; en SQL hay que concatenar."""
+    return func.concat(Patient.first_name, " ", Patient.last_name).label("full_name")
+
+
 def _today_range_utc() -> tuple[datetime, datetime]:
     """Medianoche a medianoche en zona horaria de la clínica, convertido a UTC."""
     now_local = datetime.now(CLINIC_TZ)
@@ -263,7 +268,7 @@ async def get_new_patients_by_month(
     pv = _first_last_visits_subq(clinic_id)
     rows = (
         await db.execute(
-            select(Patient.id, Patient.full_name, Patient.phone, pv.c.first_d)
+            select(Patient.id, _patient_full_name(), Patient.phone, pv.c.first_d)
             .join(pv, Patient.id == pv.c.pid)
             .where(Patient.clinic_id == clinic_id, pv.c.first_d >= window_start)
             .order_by(pv.c.first_d)
@@ -316,7 +321,7 @@ async def get_new_patients_list(db: AsyncSession, clinic_id: uuid.UUID) -> list[
 
     rows = (
         await db.execute(
-            select(Patient.id, Patient.full_name, Patient.phone, pv.c.first_d)
+            select(Patient.id, _patient_full_name(), Patient.phone, pv.c.first_d)
             .join(pv, Patient.id == pv.c.pid)
             .where(Patient.clinic_id == clinic_id, pv.c.first_d >= month_start)
             .order_by(pv.c.first_d)
@@ -387,7 +392,7 @@ async def get_month_patient_visits(db: AsyncSession, clinic_id: uuid.UUID) -> di
     )
     rows = (
         await db.execute(
-            select(visits.c.pid, visits.c.d, Patient.full_name, Patient.phone)
+            select(visits.c.pid, visits.c.d, _patient_full_name(), Patient.phone)
             .join(Patient, Patient.id == visits.c.pid)
             .where(visits.c.pid.in_(month_pids), visits.c.d <= today)
             .order_by(visits.c.d)
