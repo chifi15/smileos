@@ -51,6 +51,9 @@ export function clearProactiveRefresh() {
   }
 }
 
+// Si el servidor no responde al iniciar, no dejar el spinner para siempre
+const INIT_TIMEOUT_MS = 12_000;
+
 // ─── Provider ───────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -70,13 +73,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data: refreshData } = await apiClient.post<{
           data: { access_token: string };
-        }>("/api/v1/auth/refresh");
+        }>("/api/v1/auth/refresh", undefined, { timeout: INIT_TIMEOUT_MS });
 
         setAccessToken(refreshData.data.access_token);
 
         const { data: meData } = await apiClient.get<{
           data: AuthUser;
-        }>("/api/v1/auth/me");
+        }>("/api/v1/auth/me", { timeout: INIT_TIMEOUT_MS });
 
         setUser(meData.data, refreshData.data.access_token);
 
