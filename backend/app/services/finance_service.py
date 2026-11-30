@@ -279,6 +279,10 @@ async def create_transaction(
                     raw = Decimal(str(proc.operational_cost)) * quantity / sessions
                     op_cost = round(raw * (1 + margin), 2)
 
+    # Los egresos nunca llevan costo operativo: ya se cobra dentro del ingreso del tratamiento.
+    if data["type"] == "egreso":
+        op_cost = None
+
     tx = FinanceTransaction(
         clinic_id=clinic_id,
         type=data["type"],
@@ -618,6 +622,10 @@ async def update_transaction(
         )
         if proc and proc.operational_cost:
             tx.operational_cost_snapshot = round(Decimal(str(proc.operational_cost)) * upd_quantity / upd_sessions, 2)
+
+    # Los egresos nunca llevan costo operativo (ya está dentro del ingreso).
+    if tx.type == "egreso":
+        tx.operational_cost_snapshot = None
 
     if upd_quantity is not None:
         tx.procedure_quantity = upd_quantity

@@ -818,8 +818,11 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
     // Resolver alternativos antes de calcular costos para que ambos sean consistentes
     const resolvedMaterials = usedMaterials ? autoSelectAltGroups(usedMaterials) : null;
 
+    // Los egresos no llevan costo operativo: ya se cobra dentro del ingreso.
     let opCostOverride: number | null = null;
-    if (isMultiProc && resolvedMaterials) {
+    if (!isIngreso) {
+      opCostOverride = null;
+    } else if (isMultiProc && resolvedMaterials) {
       opCostOverride = calcCombinedOpCost(form.cost_treatment_id, form.appointment_id, extraProcedures, resolvedMaterials).total;
     } else if (form.appointment_id && resolvedMaterials) {
       const apptTreatment = apiTreatments.find((t) => t.id === form.cost_treatment_id);
@@ -1142,7 +1145,7 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
           </div>
 
           {/* ── Cantidad / Sesiones / Costo preview ── */}
-          {form.cost_treatment_id && (() => {
+          {isIngreso && form.cost_treatment_id && (() => {
             const isMultiProc = extraProcedures.some((ep) => !!ep.cost_treatment_id);
             const treatment = apiTreatments.find((t) => t.id === form.cost_treatment_id);
             const qty = Math.max(1, parseInt(form.quantity) || 1);

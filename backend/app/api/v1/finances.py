@@ -48,7 +48,7 @@ def _serialize(t) -> dict:
         "cost_appointment_id": t.cost_appointment_id,
         "deducted_materials": t.deducted_materials,
         "extra_procedures": t.extra_procedures,
-        "operational_cost_snapshot": float(t.operational_cost_snapshot) if t.operational_cost_snapshot else None,
+        "operational_cost_snapshot": float(t.operational_cost_snapshot) if (t.operational_cost_snapshot and t.type == "ingreso") else None,
         "doctor": {"id": str(t.doctor.id), "full_name": t.doctor.full_name} if t.doctor else None,
         "invoice_number": t.invoice_number,
         "transaction_date": t.transaction_date.isoformat(),

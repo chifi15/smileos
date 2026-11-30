@@ -882,7 +882,7 @@ async def get_drilldown(
             "description": t.description,
             "quantity": proc_qty,
             "amount": round(float(t.amount_cordobas), 2),
-            "op_cost": round(float(t.operational_cost_snapshot), 2) if t.operational_cost_snapshot else 0.0,
+            "op_cost": round(float(t.operational_cost_snapshot), 2) if (t.operational_cost_snapshot and t.type == "ingreso") else 0.0,
             "materials": materials,
         })
 
