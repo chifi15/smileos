@@ -26,10 +26,10 @@ function Card({
   return (
     <div
       onClick={onClick}
-      className={`rounded-xl border p-3 ${tones[tone]} ${onClick ? "cursor-pointer hover:shadow-sm transition-shadow" : ""}`}
+      className={`rounded-xl border p-4 ${tones[tone]} ${onClick ? "cursor-pointer hover:shadow-sm transition-shadow" : ""}`}
     >
       <p className="text-xs font-medium text-slate-500 dark:text-gray-300 mb-1">{label}</p>
-      <p className={`${big ? "text-xl" : "text-lg"} whitespace-nowrap tabular-nums font-bold ${value < 0 ? "text-red-600 dark:text-red-400" : "text-slate-800 dark:text-white"}`}>
+      <p className={`${big ? "text-2xl" : "text-xl"} font-bold ${value < 0 ? "text-red-600 dark:text-red-400" : "text-slate-800 dark:text-white"}`}>
         {money(value)}
       </p>
       {hint && <p className="text-[11px] text-slate-400 dark:text-gray-400 mt-0.5 leading-snug">{hint}</p>}
@@ -38,7 +38,7 @@ function Card({
 }
 
 function Op({ children }: { children: ReactNode }) {
-  return <span className="hidden xl:flex items-center justify-center text-lg font-bold text-slate-300 dark:text-gray-600">{children}</span>;
+  return <span className="hidden sm:flex items-center justify-center text-lg font-bold text-slate-300 dark:text-gray-600">{children}</span>;
 }
 
 /**
@@ -87,7 +87,7 @@ export default function FinanceSummaryPanel({
           <h3 className="text-sm font-semibold text-slate-700 dark:text-gray-200">1 · Dinero real del mes</h3>
           <p className="text-xs text-slate-400 dark:text-gray-500">Lo que entró y lo que salió de tu bolsillo.</p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] gap-3">
           <Card label="Ingresos" value={ingresos} tone="green" hint={countIngresos != null ? `${countIngresos} cobros` : undefined} />
           <Op>−</Op>
           <Card label="Egresos (todos)" value={egresos} tone="red" hint={countEgresos != null ? `${countEgresos} pagos registrados` : "Todo lo que pagaste"} />
@@ -95,7 +95,7 @@ export default function FinanceSummaryPanel({
           <Card label="Dinero que quedó" value={dineroQueQuedo} tone="blue" big hint="Sin importar si el gasto ya estaba en un tratamiento" />
         </div>
         {honorariosPendientes != null && (
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-3">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr] gap-3">
             <Card label="Dinero que quedó" value={dineroQueQuedo} tone="blue" />
             <Op>−</Op>
             <Card label="Honorarios pendientes de pagar" value={honorariosPendientes} tone="amber" hint="Lo que les corresponde a los doctores menos lo ya pagado" />
@@ -111,7 +111,7 @@ export default function FinanceSummaryPanel({
           <h3 className="text-sm font-semibold text-slate-700 dark:text-gray-200">2 · Ganancia del mes</h3>
           <p className="text-xs text-slate-400 dark:text-gray-500">Lo que ganaste por tus tratamientos, sin contar dos veces un mismo gasto.</p>
         </div>
-        <div className="grid grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] gap-3">
           <Card label="Ingresos" value={ingresos} tone="green" />
           <Op>−</Op>
           <Card label="Costo de los tratamientos" value={costosOp} tone="amber" hint="Materiales, doctor y parte de costos fijos" />
@@ -121,7 +121,7 @@ export default function FinanceSummaryPanel({
           <Card label="Utilidad" value={utilidad} tone="blue" big onClick={onUtilityClick} hint={`Margen ${margen}%${onUtilityClick ? " · clic para ver detalle" : ""}`} />
         </div>
         <div className="mt-3 text-[11px] text-slate-400 dark:text-gray-500">Utilidad pesimista: cuenta dos veces lo “Ya cubierta” (una como egreso y otra dentro del costo de los tratamientos).</div>
-        <div className="mt-1 grid grid-cols-2 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-3">
+        <div className="mt-1 grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] gap-3">
           <Card label="Ingresos" value={ingresos} tone="green" />
           <Op>−</Op>
           <Card label="Costo de los tratamientos" value={costosOp} tone="amber" />
