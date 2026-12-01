@@ -1852,18 +1852,17 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
                       className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                     />
                   </th>
-                  <th className="px-4 py-3 text-left">Fecha</th>
-                  <th className="px-4 py-3 text-left">Tipo</th>
-                  <th className="px-4 py-3 text-left">Categoría</th>
-                  <th className="px-4 py-3 text-left">Descripción</th>
-                  <th className="px-4 py-3 text-left">Paciente</th>
-                  <th className="px-4 py-3 text-left">Doctor</th>
-                  <th className="px-4 py-3 text-left">Procedimiento</th>
-                  <th className="px-4 py-3 text-left">Factura</th>
-                  <th className="px-4 py-3 text-right">Monto C$</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap min-w-[115px]">Costo Op.</th>
-                  <th className="px-4 py-3 text-center">Foto</th>
-                  <th className="sticky right-0 bg-white dark:bg-gray-800 px-4 py-3 w-16" />
+                  <th className="px-3 py-3 text-left">Fecha</th>
+                  <th className="px-3 py-3 text-left">Tipo</th>
+                  <th className="px-3 py-3 text-left">Categoría</th>
+                  <th className="px-3 py-3 text-left">Descripción</th>
+                  <th className="px-3 py-3 text-left">Paciente</th>
+                  <th className="px-3 py-3 text-left">Doctor</th>
+                  <th className="px-3 py-3 text-left">Procedimiento</th>
+                  <th className="px-3 py-3 text-left">Factura</th>
+                  <th className="px-3 py-3 text-right">Monto C$</th>
+                  <th className="px-3 py-3 text-right whitespace-nowrap min-w-[115px]">Costo Op.</th>
+                  <th className="sticky right-0 bg-white dark:bg-gray-800 px-3 py-3 w-24" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 dark:divide-gray-700">
@@ -1879,10 +1878,10 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
                           className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                         />
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-gray-400 text-xs">
+                      <td className="px-3 py-3 whitespace-nowrap text-slate-600 dark:text-gray-400 text-xs">
                         {fmtDate(tx.transaction_date)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
                           tx.type === "ingreso" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
                         }`}>
@@ -1890,9 +1889,9 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
                           {tx.type === "ingreso" ? "Ingreso" : "Egreso"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-gray-400 text-xs">{ALL_CATEGORY_LABELS[tx.category] ?? dynamicCategoryLabels[tx.category] ?? tx.category}</td>
-                      <td className="px-4 py-3 text-slate-800 dark:text-gray-200 text-xs w-[130px] max-w-[130px] truncate">{tx.description}</td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-3 py-3 text-slate-600 dark:text-gray-400 text-xs">{ALL_CATEGORY_LABELS[tx.category] ?? dynamicCategoryLabels[tx.category] ?? tx.category}</td>
+                      <td className="px-3 py-3 text-slate-800 dark:text-gray-200 text-xs w-[130px] max-w-[130px] truncate">{tx.description}</td>
+                      <td className="px-3 py-3 text-xs">
                         {tx.patient ? (
                           <span className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 font-medium">
                             <User size={10} />
@@ -1902,38 +1901,36 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
                           <span className="text-slate-400 dark:text-gray-500">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-3 py-3 text-xs">
                         {tx.doctor ? (
                           <span className="text-violet-700 dark:text-violet-400 font-medium">{tx.doctor.full_name}</span>
                         ) : (
                           <span className="text-slate-400 dark:text-gray-500">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-gray-400 text-xs">{tx.cost_treatment?.name ?? tx.procedure?.name ?? "—"}</td>
-                      <td className="px-4 py-3 text-slate-500 dark:text-gray-400 text-xs">{tx.invoice_number ?? "—"}</td>
-                      <td className={`px-4 py-3 text-right font-mono text-sm font-semibold ${
+                      <td className="px-3 py-3 text-slate-500 dark:text-gray-400 text-xs">{tx.cost_treatment?.name ?? tx.procedure?.name ?? "—"}</td>
+                      <td className="px-3 py-3 text-slate-500 dark:text-gray-400 text-xs">{tx.invoice_number ?? "—"}</td>
+                      <td className={`px-3 py-3 text-right font-mono text-sm font-semibold ${
                         tx.type === "ingreso" ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"
                       }`}>
                         C${fmt(tx.amount_cordobas)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-amber-700 dark:text-amber-400 whitespace-nowrap min-w-[115px]">
+                      <td className="px-3 py-3 text-right font-mono text-xs text-amber-700 dark:text-amber-400 whitespace-nowrap min-w-[115px]">
                         {tx.operational_cost_snapshot ? `C$${fmt(tx.operational_cost_snapshot)}` : "—"}
                       </td>
-                      <td className="px-4 py-3 text-center">
-                        <button
-                          onClick={() => setReceiptTx(tx)}
-                          title={tx.receipt_url ? "Ver comprobante" : "Subir comprobante"}
-                          className={`rounded-lg p-1.5 transition-colors ${
-                            tx.receipt_url
-                              ? "text-green-600 bg-green-50 hover:bg-green-100 dark:text-green-400 dark:bg-green-900/30 dark:hover:bg-green-900/50"
-                              : "text-slate-300 hover:text-blue-500 hover:bg-blue-50 dark:text-gray-600 dark:hover:text-blue-400 dark:hover:bg-blue-900/30"
-                          }`}
-                        >
-                          <Camera size={14} />
-                        </button>
-                      </td>
-                      <td className={`sticky right-0 px-4 py-3 ${isSelected ? "bg-blue-50 dark:bg-blue-900/20" : i % 2 !== 0 ? "bg-slate-50/40 dark:bg-gray-700/20" : "bg-white dark:bg-gray-800"}`}>
+                      <td className={`sticky right-0 px-3 py-3 shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.12)] ${isSelected ? "bg-blue-50 dark:bg-blue-900/20" : i % 2 !== 0 ? "bg-slate-50/40 dark:bg-gray-700/20" : "bg-white dark:bg-gray-800"}`}>
                         <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setReceiptTx(tx)}
+                            title={tx.receipt_url ? "Ver comprobante" : "Subir comprobante"}
+                            className={`rounded-lg p-1 transition-colors ${
+                              tx.receipt_url
+                                ? "text-green-600 bg-green-50 hover:bg-green-100 dark:text-green-400 dark:bg-green-900/30 dark:hover:bg-green-900/50"
+                                : "text-slate-300 hover:text-blue-500 hover:bg-blue-50 dark:text-gray-600 dark:hover:text-blue-400 dark:hover:bg-blue-900/30"
+                            }`}
+                          >
+                            <Camera size={14} />
+                          </button>
                           <button onClick={() => setEditTx(tx)}
                             className="text-slate-300 hover:text-blue-500 transition-colors" title="Editar">
                             <Pencil size={14} />

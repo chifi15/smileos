@@ -518,7 +518,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, desktopColl
         "fixed inset-y-0 left-0 z-50 w-72 transition-transform duration-300",
         mobileOpen ? "translate-x-0" : "-translate-x-full",
         // Desktop: sidebar estático normal
-        "md:relative md:w-60 md:shrink-0 md:translate-x-0 md:transition-none",
+        "md:relative md:w-52 xl:w-60 md:shrink-0 md:translate-x-0 md:transition-none",
         desktopCollapsed && "md:hidden"
       )}>
       {/* Logo */}

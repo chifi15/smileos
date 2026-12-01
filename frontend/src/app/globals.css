@@ -12,6 +12,15 @@
   --foreground: #f9fafb;
 }
 
+/* Pantallas medianas (p. ej. MacBook Pro 13" 1280×800 / 1440×900):
+   se reduce la escala base (rem) para que quepa más contenido sin scroll lateral. */
+@media (max-width: 1440px) {
+  html { font-size: 14px; }
+}
+@media (max-width: 1280px) {
+  html { font-size: 13px; }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
