@@ -53,7 +53,12 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
       .replaceAll("{fecha}", format(when, "EEEE d 'de' MMMM", { locale: es }))
       .replaceAll("{hora}", format(when, "h:mm a"))
       .replaceAll("{doctor}", a.dentist_name);
-    window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    // En computadora se abre directo WhatsApp Web con el chat y el mensaje listos; en celular, la app.
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const url = isMobile
+      ? `https://wa.me/${num}?text=${encodeURIComponent(text)}`
+      : `https://web.whatsapp.com/send?phone=${num}&text=${encodeURIComponent(text)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
     const next = { ...sent, [`${a.id}:${a.scheduled_at}`]: true };
     setSent(next);
     writeLS(SENT_KEY, JSON.stringify(next));
