@@ -34,6 +34,7 @@ _DIFF_FIELDS = [
     ("procedure", "Procedimiento", lambda v: v["name"]),
     ("doctor", "Doctor", lambda v: v["full_name"]),
     ("procedure_quantity", "Cantidad", None),
+    ("fee_multiplier", "Multiplicador de honorarios y costos fijos", lambda v: f"×{v}"),
     ("invoice_number", "N° comprobante", None),
     ("notes", "Notas", None),
 ]
@@ -71,6 +72,7 @@ def _serialize(t) -> dict:
         "cost_treatment": {"id": str(t.cost_treatment.id), "name": t.cost_treatment.name} if t.cost_treatment else None,
         "procedure_quantity": t.procedure_quantity,
         "scale_fees_by_quantity": t.scale_fees_by_quantity,
+        "fee_multiplier": t.fee_multiplier,
         "cost_appointment_id": t.cost_appointment_id,
         "deducted_materials": t.deducted_materials,
         "extra_procedures": t.extra_procedures,
@@ -110,6 +112,7 @@ class TransactionCreate(BaseModel):
     quantity: int = 1
     sessions: int = 1
     scale_fees_by_quantity: bool = True
+    fee_multiplier: int | None = None
     operational_cost_override: float | None = None
     doctor_id: str | None = None
     invoice_number: str | None = None
@@ -131,6 +134,7 @@ class TransactionUpdate(BaseModel):
     quantity: int | None = None
     sessions: int | None = None
     scale_fees_by_quantity: bool | None = None
+    fee_multiplier: int | None = None
     operational_cost_override: float | None = None
     doctor_id: str | None = None
     invoice_number: str | None = None

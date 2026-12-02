@@ -216,7 +216,9 @@ async def create_transaction(
     cost_override = data.get("operational_cost_override")
     scale_fees = data.get("scale_fees_by_quantity")
     scale_fees = True if scale_fees is None else bool(scale_fees)
-    fee_qty = quantity if scale_fees else 1
+    fee_multiplier = int(data["fee_multiplier"]) if data.get("fee_multiplier") else None
+    fee_multiplier = max(1, fee_multiplier) if fee_multiplier else None
+    fee_qty = fee_multiplier if fee_multiplier else (quantity if scale_fees else 1)
 
     catalog_ref_id: uuid.UUID | None = None
     cost_treatment_ref_id: uuid.UUID | None = None
@@ -298,6 +300,7 @@ async def create_transaction(
         cost_appointment_id=data.get("cost_appointment_id") or None,
         procedure_quantity=quantity,
         scale_fees_by_quantity=scale_fees,
+        fee_multiplier=fee_multiplier,
         operational_cost_snapshot=op_cost,
         doctor_id=uuid.UUID(str(data["doctor_id"])) if data.get("doctor_id") else None,
         invoice_number=data.get("invoice_number"),
@@ -368,7 +371,8 @@ def tx_honorario(tx, ct) -> tuple[float, float]:
     else:
         fee_per_unit = total_fee
     qty = tx.procedure_quantity or 1
-    return fee_per_unit, fee_per_unit * (qty if tx.scale_fees_by_quantity else 1)
+    mult = tx.fee_multiplier or (qty if tx.scale_fees_by_quantity else 1)
+    return fee_per_unit, fee_per_unit * mult
 
 
 async def get_honorarios_by_procedure(
@@ -533,7 +537,11 @@ async def update_transaction(
     upd_scale = data.get("scale_fees_by_quantity")
     upd_scale = tx.scale_fees_by_quantity if upd_scale is None else bool(upd_scale)
     # Cantidad efectiva por la que se multiplican honorarios y costos fijos
-    upd_fee_qty = (upd_quantity or tx.procedure_quantity or 1) if upd_scale else 1
+    if "fee_multiplier" in data:
+        tx.fee_multiplier = max(1, int(data["fee_multiplier"])) if data["fee_multiplier"] else None
+    elif data.get("scale_fees_by_quantity") is not None:
+        tx.fee_multiplier = None  # clientes antiguos: vuelve al comportamiento ×cantidad / ×1
+    upd_fee_qty = tx.fee_multiplier or ((upd_quantity or tx.procedure_quantity or 1) if upd_scale else 1)
 
     if "cost_appointment_id" in data:
         tx.cost_appointment_id = data["cost_appointment_id"] or None

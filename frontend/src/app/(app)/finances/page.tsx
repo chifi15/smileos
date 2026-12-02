@@ -139,6 +139,12 @@ function SummaryCard({ label, value, color, sub }: {
 
 // ─── Patient Combobox ──────────────────────────────────────────────────────────
 
+/** Multiplicador efectivo de honorarios y costos fijos: lo escrito, o la cantidad si se deja vacío. */
+function feeQtyOf(feeMult: string, qty: number): number {
+  const n = parseInt(feeMult);
+  return !isNaN(n) && n >= 1 ? n : qty;
+}
+
 interface PatientRef { id: string; name: string }
 
 function PatientSelect({
@@ -494,7 +500,7 @@ interface FormState {
   appointment_id: string;
   quantity: string;
   sessions: string;
-  scale_fees: boolean; // true: honorarios y costos fijos ×cantidad; false: ×1
+  fee_mult: string; // multiplicador de honorarios y costos fijos; "" = igual a la cantidad
   n_piezas: string;
   doctor_id: string;
   invoice_number: string;
@@ -517,7 +523,7 @@ function emptyForm(type: FinanceType): FormState {
     appointment_id: "",
     quantity: "1",
     sessions: "1",
-    scale_fees: true,
+    fee_mult: "",
     n_piezas: "1",
     doctor_id: "",
     invoice_number: "",
@@ -538,7 +544,7 @@ function formFromTx(tx: FinanceTransaction): FormState {
     appointment_id: tx.cost_appointment_id ?? "",
     quantity: String(tx.procedure_quantity ?? 1),
     sessions: "1",
-    scale_fees: tx.scale_fees_by_quantity ?? true,
+    fee_mult: tx.fee_multiplier ? String(tx.fee_multiplier) : (tx.scale_fees_by_quantity ?? true) ? "" : "1",
     n_piezas: "1",
     doctor_id: tx.doctor?.id ?? "",
     invoice_number: tx.invoice_number ?? "",
@@ -579,6 +585,7 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
   // Materials actually used — initialized from the linked treatment template, editable by the user
   type UsedMaterial = { productId: string; qty: number; altGroup?: string | null; sharedBy?: number };
   const [usedMaterials, setUsedMaterials] = useState<UsedMaterial[] | null>(null);
+  const [matMult, setMatMult] = useState("2");
   const [materialsOpen, setMaterialsOpen] = useState(false);
   const [addMatSearch, setAddMatSearch] = useState("");
   const [addMatOpen, setAddMatOpen] = useState(false);
@@ -832,7 +839,7 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
         const fixedCosts = apptTreatment.fixed_costs || 0;
         const marginPct = apptTreatment.clinic_margin_pct || 0;
         const totalApts = apptTreatment.appointments.length || 1;
-        const feeQty = form.scale_fees ? qty : 1;
+        const feeQty = feeQtyOf(form.fee_mult, qty);
         const subtotal = materialCost + (profFees / totalApts) * feeQty + fixedCosts * feeQty;
         opCostOverride = Math.round(subtotal * (1 + marginPct) * 100) / 100;
       } else {
@@ -846,7 +853,7 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
         const fixedCosts = apptTreatment.fixed_costs || 0;
         const marginPct = apptTreatment.clinic_margin_pct || 0;
         const totalApts = apptTreatment.appointments.length || 1;
-        const feeQty = form.scale_fees ? qty : 1;
+        const feeQty = feeQtyOf(form.fee_mult, qty);
         const subtotal = materialCost + ((profFees + fixedCosts * totalApts) * feeQty) / sessions;
         opCostOverride = Math.round(subtotal * (1 + marginPct) * 100) / 100;
       } else {
@@ -866,7 +873,8 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
         cost_appointment_id: form.appointment_id || null,
         quantity: qty,
         sessions,
-        scale_fees_by_quantity: form.scale_fees,
+        scale_fees_by_quantity: feeQtyOf(form.fee_mult, qty) > 1,
+        fee_multiplier: feeQtyOf(form.fee_mult, qty),
         doctor_id: form.doctor_id || null,
         invoice_number: form.invoice_number.trim() || null,
         notes: form.notes.trim() || null,
@@ -913,7 +921,8 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
       payload.cost_treatment_id = form.cost_treatment_id;
       if (form.appointment_id) payload.cost_appointment_id = form.appointment_id;
       payload.quantity = qty;
-      payload.scale_fees_by_quantity = form.scale_fees;
+      payload.scale_fees_by_quantity = feeQtyOf(form.fee_mult, qty) > 1;
+      payload.fee_multiplier = feeQtyOf(form.fee_mult, qty);
       if (sessions > 1) payload.sessions = sessions;
       if (opCostOverride !== null) payload.operational_cost_override = opCostOverride;
     }
@@ -1221,7 +1230,7 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
                 const marginPct = apptTreatment.clinic_margin_pct || 0;
                 const totalApts = apptTreatment.appointments.length || 1;
                 const honPorCita = profFees / totalApts;
-                const nPiezas = form.scale_fees ? qty : 1;
+                const nPiezas = feeQtyOf(form.fee_mult, qty);
                 const honTotal = honPorCita * nPiezas;
                 const fixedTotal = fixedCosts * nPiezas;
                 const subtotal = matCost + honTotal + fixedTotal;
@@ -1257,7 +1266,7 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
               const fixedCosts = treatment?.fixed_costs || 0;
               const totalApts = treatment?.appointments.length || 1;
               const allMatCost = resolvedForPreview !== null ? calcMaterialsCost(resolvedForPreview) : 0;
-              const feeQty = form.scale_fees ? qty : 1;
+              const feeQty = feeQtyOf(form.fee_mult, qty);
               const honDisplay = profFees * feeQty / sess;
               const fixedDisplay = fixedCosts * totalApts * feeQty / sess;
               const rawCost = allMatCost + honDisplay + fixedDisplay;
@@ -1301,20 +1310,14 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
                         onChange={(e) => set("quantity", e.target.value)}
                         className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                     </div>
-                    {qty > 1 && (
-                      <div className="shrink-0">
-                        <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Hon. y costos fijos</label>
-                        <select
-                          value={form.scale_fees ? "qty" : "one"}
-                          onChange={(e) => set("scale_fees", e.target.value === "qty")}
-                          className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          title="Elige si honorarios y costos fijos se cobran por cada unidad (×cantidad) o una sola vez (×1)."
-                        >
-                          <option value="qty">×{qty} (por cada uno)</option>
-                          <option value="one">×1 (una sola vez)</option>
-                        </select>
-                      </div>
-                    )}
+                    <div className="w-28 shrink-0">
+                      <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Hon. y C. fijos ×</label>
+                      <input type="number" min="1" step="1" value={form.fee_mult}
+                        placeholder={String(qty)}
+                        onChange={(e) => set("fee_mult", e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        title="Cuántas veces se cuentan honorarios y costos fijos (1, 2, 3…). Vacío = igual a la cantidad." />
+                    </div>
                     {!form.appointment_id && (
                       <div className="w-24 shrink-0">
                         <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Sesiones</label>
@@ -1378,6 +1381,29 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
 
               {materialsOpen && (
                 <div className="border-t border-slate-100 dark:border-gray-700 divide-y divide-slate-50 dark:divide-gray-700">
+                  {usedMaterials.length > 0 && (
+                    <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 dark:bg-gray-700/50">
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-gray-300">Multiplicar todos los materiales ×</span>
+                      <input
+                        type="number" min="1" step="1" value={matMult}
+                        onChange={(e) => setMatMult(e.target.value)}
+                        className="w-14 rounded border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-xs text-right focus:outline-none focus:ring-1 focus:ring-blue-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const n = parseFloat(matMult);
+                          if (!isNaN(n) && n > 0 && n !== 1) {
+                            setUsedMaterials((prev) => prev!.map((x) => ({ ...x, qty: Math.round(x.qty * n * 10000) / 10000 })));
+                          }
+                        }}
+                        className="rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-700 transition-colors"
+                      >
+                        Aplicar
+                      </button>
+                      <span className="text-[10px] text-slate-400 dark:text-gray-500">Se aplica sobre las cantidades actuales</span>
+                    </div>
+                  )}
                   {extraProcedures.some((ep) => !!ep.cost_treatment_id) && usedMaterials && usedMaterials.some((m) => (m.sharedBy ?? 1) > 1) && (
                     <p className="px-4 py-2.5 text-[10px] text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/20 border-b border-violet-100 dark:border-violet-800/30">
                       <strong>Compartido</strong> = aparece en ambos procedimientos, se cobra una vez. <strong>Único</strong> = solo pertenece a uno de los procedimientos.

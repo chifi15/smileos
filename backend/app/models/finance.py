@@ -41,6 +41,8 @@ class FinanceTransaction(UUIDMixin, TimestampMixin, Base):
     procedure_quantity: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
     # True: honorarios y costos fijos se multiplican por la cantidad (x2). False: se cobran una sola vez (x1).
     scale_fees_by_quantity: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true", default=True)
+    # Multiplicador libre de honorarios y costos fijos (x1, x2, x3…). Si es None se usa scale_fees_by_quantity.
+    fee_multiplier: Mapped[int | None] = mapped_column(Integer, nullable=True)
     operational_cost_snapshot: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     doctor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     invoice_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
