@@ -44,21 +44,16 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     writeLS(TEMPLATE_KEY, v);
   }
 
-  function send(a: (typeof appts)[number]) {
-    const num = waNumber(a.contact_phone);
-    if (!num) return;
+  function messageFor(a: (typeof appts)[number]): string {
     const when = parseISO(a.scheduled_at);
-    const text = template
+    return template
       .replaceAll("{nombre}", a.patient_name.split(" ")[0] || a.patient_name)
       .replaceAll("{fecha}", format(when, "EEEE d 'de' MMMM", { locale: es }))
       .replaceAll("{hora}", format(when, "h:mm a"))
       .replaceAll("{doctor}", a.dentist_name);
-    // En computadora se abre directo WhatsApp Web con el chat y el mensaje listos; en celular, la app.
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    const url = isMobile
-      ? `https://wa.me/${num}?text=${encodeURIComponent(text)}`
-      : `https://web.whatsapp.com/send?phone=${num}&text=${encodeURIComponent(text)}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  function markSent(a: (typeof appts)[number]) {
     const next = { ...sent, [`${a.id}:${a.scheduled_at}`]: true };
     setSent(next);
     writeLS(SENT_KEY, JSON.stringify(next));
@@ -132,14 +127,32 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
                         {a.dentist_name} · {a.contact_phone || "sin teléfono"}
                       </p>
                     </div>
-                    <button
-                      onClick={() => send(a)}
-                      disabled={!num}
-                      className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
-                      {done ? <Check size={13} /> : <MessageCircle size={13} />}
-                      {done ? "Enviado" : "WhatsApp"}
-                    </button>
+                    {num ? (
+                      <div className="flex items-center gap-1.5">
+                        <a
+                          href={`https://api.whatsapp.com/send?phone=${num}&text=${encodeURIComponent(messageFor(a))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => markSent(a)}
+                          className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 transition-colors"
+                        >
+                          {done ? <Check size={13} /> : <MessageCircle size={13} />}
+                          {done ? "Enviado" : "WhatsApp"}
+                        </a>
+                        <a
+                          href={`https://web.whatsapp.com/send?phone=${num}&text=${encodeURIComponent(messageFor(a))}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => markSent(a)}
+                          className="rounded-lg border border-slate-200 dark:border-gray-600 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-gray-300 hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors"
+                          title="Abrir en WhatsApp Web"
+                        >
+                          Web
+                        </a>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400 dark:text-gray-500">Sin teléfono</span>
+                    )}
                   </li>
                 );
               })}
