@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { CalendarPlus, RefreshCw, Trash2, RotateCcw, X, Link2, Check, Copy, QrCode, Search } from "lucide-react";
+import { MessageCircle, CalendarPlus, RefreshCw, Trash2, RotateCcw, X, Link2, Check, Copy, QrCode, Search } from "lucide-react";
 import { useAppointments, useDeletedAppointments, useRestoreAppointment } from "@/hooks/useAppointments";
 import { useClinicUsers } from "@/hooks/useUsers";
 import { useCalendarEvents, useSyncCalendar, useCalendarStatus, useAgendaSearch } from "@/hooks/useCalendar";
@@ -18,6 +18,7 @@ import Spinner from "@/components/ui/Spinner";
 import AppointmentDetailModal from "@/components/appointments/AppointmentDetailModal";
 import NewAppointmentModal from "@/components/appointments/NewAppointmentModal";
 import QrModal from "@/components/ui/QrModal";
+import RemindersModal from "@/components/appointments/RemindersModal";
 
 const AppointmentCalendar = dynamic(
   () => import("@/components/appointments/AppointmentCalendar"),
@@ -128,6 +129,7 @@ function AppointmentsPageInner() {
   const [showTrash, setShowTrash] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [showReminders, setShowReminders] = useState(false);
   const [gotoDate, setGotoDate] = useState<string | null>(null);
   const user = useAuthStore((s) => s.user);
   const { data: settingsData } = useWorkingHours();
@@ -250,6 +252,14 @@ function AppointmentsPageInner() {
             </button>
           )}
           <button
+            onClick={() => setShowReminders(true)}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-500 dark:text-gray-400 hover:border-green-300 hover:text-green-600 dark:hover:text-green-400 transition-colors"
+            title="Recordar citas a los pacientes por WhatsApp"
+          >
+            <MessageCircle size={15} />
+            Recordatorios
+          </button>
+          <button
             onClick={() => setShowTrash(true)}
             className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-500 dark:text-gray-400 hover:border-slate-300 transition-colors"
             title="Ver citas eliminadas"
@@ -309,6 +319,8 @@ function AppointmentsPageInner() {
           onClose={() => setShowQr(false)}
         />
       )}
+
+      {showReminders && <RemindersModal onClose={() => setShowReminders(false)} />}
 
       {/* Papelera modal */}
       {showTrash && (

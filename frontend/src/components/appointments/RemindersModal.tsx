@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { addDays, format, parseISO } from "date-fns";
+import { es } from "date-fns/locale";
+import { X, MessageCircle, Check } from "lucide-react";
+import { useAppointments } from "@/hooks/useAppointments";
+import Spinner from "@/components/ui/Spinner";
+
+const DEFAULT_TEMPLATE =
+  "Hola {nombre}, te recordamos tu cita el {fecha} a las {hora} con {doctor}. ¿Nos confirmas tu asistencia? ¡Gracias!";
+const TEMPLATE_KEY = "smileos:reminder-template";
+const SENT_KEY = "smileos:reminders-sent";
+const DEFAULT_COUNTRY_CODE = "505"; // Nicaragua: números de 8 dígitos se completan con este prefijo
+
+function readLS(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeLS(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* sin almacenamiento disponible */ }
+}
+
+function waNumber(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 7) return null;
+  return digits.length === 8 ? DEFAULT_COUNTRY_CODE + digits : digits;
+}
+
+export default function RemindersModal({ onClose }: { onClose: () => void }) {
+  const [day, setDay] = useState(format(addDays(new Date(), 1), "yyyy-MM-dd"));
+  const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
+  const [sent, setSent] = useState<Record<string, boolean>>({});
+  const { data: appts = [], isLoading } = useAppointments(day, day);
+
+  useEffect(() => {
+    const t = readLS(TEMPLATE_KEY);
+    if (t) setTemplate(t);
+    try { setSent(JSON.parse(readLS(SENT_KEY) ?? "{}")); } catch { setSent({}); }
+  }, []);
+
+  function changeTemplate(v: string) {
+    setTemplate(v);
+    writeLS(TEMPLATE_KEY, v);
+  }
+
+  function send(a: (typeof appts)[number]) {
+    const num = waNumber(a.contact_phone);
+    if (!num) return;
+    const when = parseISO(a.scheduled_at);
+    const text = template
+      .replaceAll("{nombre}", a.patient_name.split(" ")[0] || a.patient_name)
+      .replaceAll("{fecha}", format(when, "EEEE d 'de' MMMM", { locale: es }))
+      .replaceAll("{hora}", format(when, "h:mm a"))
+      .replaceAll("{doctor}", a.dentist_name);
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+    const next = { ...sent, [`${a.id}:${a.scheduled_at}`]: true };
+    setSent(next);
+    writeLS(SENT_KEY, JSON.stringify(next));
+  }
+
+  const list = appts
+    .filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.status !== "no_show")
+    .sort((x, y) => x.scheduled_at.localeCompare(y.scheduled_at));
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-2xl rounded-2xl bg-white dark:bg-gray-800 shadow-2xl flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-gray-700 shrink-0">
+          <div className="flex items-center gap-2">
+            <MessageCircle size={18} className="text-green-600 dark:text-green-400" />
+            <span className="font-semibold text-sm text-slate-800 dark:text-white">Recordatorios de citas por WhatsApp</span>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-700">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="px-5 py-4 space-y-3 overflow-y-auto">
+          <div className="flex items-center gap-3">
+            <label className="text-xs font-medium text-slate-600 dark:text-gray-300">Citas del día</label>
+            <input
+              type="date" value={day} onChange={(e) => setDay(e.target.value)}
+              className="rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-1.5 text-sm"
+            />
+            <button
+              onClick={() => setDay(format(addDays(new Date(), 1), "yyyy-MM-dd"))}
+              className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Mañana
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-gray-300 mb-1">
+              Mensaje (puedes usar {"{nombre}"}, {"{fecha}"}, {"{hora}"}, {"{doctor}"})
+            </label>
+            <textarea
+              rows={3} value={template} onChange={(e) => changeTemplate(e.target.value)}
+              className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-gray-400">
+              Se abre WhatsApp con el mensaje listo; tú solo presionas enviar. Gratis, sin APIs.
+            </p>
+          </div>
+
+          {isLoading ? (
+            <div className="flex justify-center py-8"><Spinner /></div>
+          ) : list.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500 dark:text-gray-400">No hay citas pendientes para ese día.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-gray-700 rounded-xl border border-slate-100 dark:border-gray-700">
+              {list.map((a) => {
+                const num = waNumber(a.contact_phone);
+                const done = !!sent[`${a.id}:${a.scheduled_at}`];
+                return (
+                  <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className="w-16 shrink-0 text-sm font-semibold text-slate-800 dark:text-white">
+                      {format(parseISO(a.scheduled_at), "h:mm a")}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm text-slate-800 dark:text-white">{a.patient_name}</p>
+                      <p className="truncate text-xs text-slate-500 dark:text-gray-400">
+                        {a.dentist_name} · {a.contact_phone || "sin teléfono"}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => send(a)}
+                      disabled={!num}
+                      className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {done ? <Check size={13} /> : <MessageCircle size={13} />}
+                      {done ? "Enviado" : "WhatsApp"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
