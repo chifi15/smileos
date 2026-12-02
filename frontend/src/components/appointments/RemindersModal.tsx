@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, subDays, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { X, MessageCircle, Check } from "lucide-react";
 import { useAppointments } from "@/hooks/useAppointments";
+import { useCalendarEvents, useCalendarStatus } from "@/hooks/useCalendar";
 import Spinner from "@/components/ui/Spinner";
 
 const DEFAULT_TEMPLATE =
@@ -31,7 +32,47 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
   const [day, setDay] = useState(format(addDays(new Date(), 1), "yyyy-MM-dd"));
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
   const [sent, setSent] = useState<Record<string, boolean>>({});
-  const { data: appts = [], isLoading } = useAppointments(day, day);
+  const { data: ownAppts = [], isLoading: l1 } = useAppointments(day, day);
+  const { data: calStatus } = useCalendarStatus();
+  const calOn = calStatus?.configured ?? false;
+  // El calendario guarda en UTC: se pide un día de margen y se filtra por día local
+  const dayDate = parseISO(day);
+  const { data: calEvents = [], isLoading: l2 } = useCalendarEvents(
+    format(subDays(dayDate, 1), "yyyy-MM-dd"),
+    format(addDays(dayDate, 1), "yyyy-MM-dd"),
+    calOn,
+  );
+  const isLoading = l1 || (calOn && l2);
+
+  type Row = {
+    key: string;
+    scheduled_at: string;
+    patient_name: string;
+    dentist_name: string;
+    contact_phone: string | null;
+  };
+  const ownKeys = new Set(ownAppts.map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()));
+  const rows: Row[] = [
+    ...ownAppts
+      .filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.status !== "no_show")
+      .map((a) => ({
+        key: `a-${a.id}`,
+        scheduled_at: a.scheduled_at,
+        patient_name: a.patient_name,
+        dentist_name: a.dentist_name,
+        contact_phone: a.contact_phone ?? a.guest_phone ?? null,
+      })),
+    ...calEvents
+      .filter((e) => format(parseISO(e.start_at), "yyyy-MM-dd") === day)
+      .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + (e.patient_name ?? e.title).toLowerCase()))
+      .map((e) => ({
+        key: `g-${e.id}`,
+        scheduled_at: e.start_at,
+        patient_name: e.patient_name ?? e.title,
+        dentist_name: "",
+        contact_phone: e.patient_phone ?? null,
+      })),
+  ];
 
   useEffect(() => {
     const t = readLS(TEMPLATE_KEY);
@@ -44,24 +85,22 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     writeLS(TEMPLATE_KEY, v);
   }
 
-  function messageFor(a: (typeof appts)[number]): string {
+  function messageFor(a: Row): string {
     const when = parseISO(a.scheduled_at);
     return template
       .replaceAll("{nombre}", a.patient_name.split(" ")[0] || a.patient_name)
       .replaceAll("{fecha}", format(when, "EEEE d 'de' MMMM", { locale: es }))
       .replaceAll("{hora}", format(when, "h:mm a"))
-      .replaceAll("{doctor}", a.dentist_name);
+      .replaceAll("{doctor}", a.dentist_name || "la clínica");
   }
 
-  function markSent(a: (typeof appts)[number]) {
-    const next = { ...sent, [`${a.id}:${a.scheduled_at}`]: true };
+  function markSent(a: Row) {
+    const next = { ...sent, [`${a.key}:${a.scheduled_at}`]: true };
     setSent(next);
     writeLS(SENT_KEY, JSON.stringify(next));
   }
 
-  const list = appts
-    .filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.status !== "no_show")
-    .sort((x, y) => x.scheduled_at.localeCompare(y.scheduled_at));
+  const list = [...rows].sort((x, y) => parseISO(x.scheduled_at).getTime() - parseISO(y.scheduled_at).getTime());
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={onClose}>
@@ -115,16 +154,16 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
             <ul className="divide-y divide-slate-100 dark:divide-gray-700 rounded-xl border border-slate-100 dark:border-gray-700">
               {list.map((a) => {
                 const num = waNumber(a.contact_phone);
-                const done = !!sent[`${a.id}:${a.scheduled_at}`];
+                const done = !!sent[`${a.key}:${a.scheduled_at}`];
                 return (
-                  <li key={a.id} className="flex items-center gap-3 px-4 py-3">
+                  <li key={a.key} className="flex items-center gap-3 px-4 py-3">
                     <span className="w-16 shrink-0 text-sm font-semibold text-slate-800 dark:text-white">
                       {format(parseISO(a.scheduled_at), "h:mm a")}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm text-slate-800 dark:text-white">{a.patient_name}</p>
                       <p className="truncate text-xs text-slate-500 dark:text-gray-400">
-                        {a.dentist_name} · {a.contact_phone || "sin teléfono"}
+                        {a.dentist_name ? `${a.dentist_name} · ` : ""}{a.contact_phone || "sin teléfono (vincula el paciente)"}
                       </p>
                     </div>
                     {num ? (

@@ -9,6 +9,8 @@ export interface CalendarEvent {
   start_at: string;
   end_at: string;
   patient_id: string | null;
+  patient_name?: string | null;
+  patient_phone?: string | null;
   match_confidence: number | null;
   gcal_color: string | null;
 }

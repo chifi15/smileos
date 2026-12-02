@@ -570,6 +570,14 @@ async def get_events(
     )
     events = list(result.scalars().all())
 
+    # Datos del paciente vinculado (para recordatorios)
+    from app.models.patient import Patient
+    pids = {e.patient_id for e in events if e.patient_id}
+    patients: dict = {}
+    if pids:
+        prow = await db.execute(select(Patient).where(Patient.id.in_(pids), Patient.clinic_id == clinic_id))
+        patients = {p.id: p for p in prow.scalars().all()}
+
     return [
         {
             "id": str(e.id),
@@ -578,6 +586,8 @@ async def get_events(
             "start_at": e.start_at.isoformat(),
             "end_at": e.end_at.isoformat(),
             "patient_id": str(e.patient_id) if e.patient_id else None,
+            "patient_name": patients[e.patient_id].full_name if e.patient_id in patients else None,
+            "patient_phone": patients[e.patient_id].phone if e.patient_id in patients else None,
             "match_confidence": e.match_confidence,
             "gcal_color": e.gcal_color,
         }
