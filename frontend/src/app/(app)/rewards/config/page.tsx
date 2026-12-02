@@ -148,7 +148,7 @@ const LEVEL_ICONS_MAP: Record<string, string> = {
 const LEVEL_COLORS: Record<string, string> = {
   starter: "bg-slate-50 dark:bg-gray-700/50 border-slate-200 dark:border-gray-600",
   bronze: "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800",
-  silver: "bg-gray-50 border-gray-200",
+  silver: "bg-gray-50 dark:bg-gray-700/40 border-gray-200 dark:border-gray-600",
   gold: "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800",
   diamond: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800",
 };

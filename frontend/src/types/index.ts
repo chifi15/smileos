@@ -25,11 +25,11 @@ export const REWARDS_LEVEL_LABELS: Record<RewardsLevel, string> = {
 };
 
 export const REWARDS_LEVEL_COLORS: Record<RewardsLevel, string> = {
-  starter: "bg-slate-100 text-slate-600",
-  bronze: "bg-amber-100 text-amber-800",
-  silver: "bg-gray-100 text-gray-600",
-  gold: "bg-yellow-100 text-yellow-800",
-  diamond: "bg-violet-100 text-violet-700",
+  starter: "bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-gray-300",
+  bronze: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
+  silver: "bg-gray-100 text-gray-600 dark:bg-gray-600 dark:text-gray-100",
+  gold: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300",
+  diamond: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300",
 };
 
 // ─── Patients ─────────────────────────────────────────────────────────────────

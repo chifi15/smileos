@@ -63,7 +63,7 @@ const LEVEL_ICONS: Record<string, string> = {
 const LEVEL_BADGE_COLORS: Record<string, string> = {
   starter: "bg-slate-100 dark:bg-gray-700 border-slate-200 dark:border-gray-600 text-slate-600 dark:text-gray-300",
   bronze: "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300",
-  silver: "bg-gray-100 border-gray-200 text-gray-700",
+  silver: "bg-gray-100 dark:bg-gray-700/60 border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200",
   gold: "bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-300",
   diamond: "bg-violet-50 dark:bg-violet-900/20 border-violet-200 dark:border-violet-800 text-violet-800 dark:text-violet-300",
 };
@@ -191,7 +191,7 @@ function ProgramInfoPanel() {
                           <span className="text-base">{LEVEL_ICONS[lvl.level]}</span>
                           <span className="text-sm font-semibold">{lvl.label}</span>
                           {lvl.discount_pct > 0 && (
-                            <span className="rounded-full bg-white/60 px-2 py-0.5 text-xs font-bold">
+                            <span className="rounded-full bg-white/60 dark:bg-black/20 px-2 py-0.5 text-xs font-bold">
                               {lvl.discount_pct}% descuento
                             </span>
                           )}
@@ -317,7 +317,7 @@ export default function PatientRewardsPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="text-red-500 hover:bg-red-50"
+                className="text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
                 loading={expire.isPending}
                 onClick={() => {
                   if (window.confirm(

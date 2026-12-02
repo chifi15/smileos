@@ -674,7 +674,7 @@ export default function PatientDetailPage() {
     ? ({
         starter: "bg-slate-200 text-slate-600",
         bronze: "bg-amber-100 text-amber-700",
-        silver: "bg-gray-200 text-gray-600",
+        silver: "bg-gray-200 text-gray-600 dark:bg-gray-600 dark:text-gray-100",
         gold: "bg-yellow-100 text-yellow-700",
         diamond: "bg-violet-100 text-violet-700",
       }[patient.rewards.level] ?? "bg-blue-100 text-blue-700")
