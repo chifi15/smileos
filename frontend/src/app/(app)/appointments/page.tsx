@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { MessageCircle, CalendarPlus, RefreshCw, Trash2, RotateCcw, X, Link2, Check, Copy, QrCode, Search } from "lucide-react";
+import { MoreHorizontal, MessageCircle, CalendarPlus, RefreshCw, Trash2, RotateCcw, X, Link2, Check, Copy, QrCode, Search } from "lucide-react";
 import { useAppointments, useDeletedAppointments, useRestoreAppointment } from "@/hooks/useAppointments";
 import { useClinicUsers } from "@/hooks/useUsers";
 import { useCalendarEvents, useSyncCalendar, useCalendarStatus, useAgendaSearch } from "@/hooks/useCalendar";
@@ -130,6 +130,7 @@ function AppointmentsPageInner() {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showReminders, setShowReminders] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [gotoDate, setGotoDate] = useState<string | null>(null);
   const user = useAuthStore((s) => s.user);
   const { data: settingsData } = useWorkingHours();
@@ -198,75 +199,64 @@ function AppointmentsPageInner() {
               className="w-52 text-sm"
             />
           )}
-          {calendarStatus?.configured && (
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => syncCalendar.mutate()}
-                loading={syncCalendar.isPending}
-                title="Sync rápido: últimos 7 días + próximos 60 días"
-              >
-                <RefreshCw size={15} />
-                Sync rápido
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => syncCalendarFull.mutate()}
-                loading={syncCalendarFull.isPending}
-                title="Sync completo: último año + próximos 6 meses"
-              >
-                <RefreshCw size={15} />
-                Sync completo
-              </Button>
-            </>
-          )}
-          {clinicSlug && (
-            <a
-              href={`/reservar/${clinicSlug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium transition-colors text-slate-500 dark:text-gray-400 hover:border-slate-300 hover:text-slate-700 dark:hover:text-gray-200"
-              title="Ver página de reserva del paciente"
-            >
-              <Link2 size={15} />
-              Ver página
-            </a>
-          )}
-          <button
-            onClick={copyBookingLink}
-            disabled={!clinicSlug}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium transition-colors text-slate-500 dark:text-gray-400 hover:border-blue-300 hover:text-blue-600 dark:hover:text-blue-400 disabled:opacity-40"
-            title="Copiar enlace de reserva para pacientes"
-          >
-            {copied ? <Check size={15} className="text-green-500" /> : <Copy size={15} />}
-            {copied ? "¡Copiado!" : "Copiar enlace"}
-          </button>
-          {clinicSlug && (
-            <button
-              onClick={() => setShowQr(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-500 dark:text-gray-400 hover:border-violet-300 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
-              title="Ver QR del enlace de reserva"
-            >
-              <QrCode size={15} />
-              QR
-            </button>
-          )}
           <button
             onClick={() => setShowReminders(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-500 dark:text-gray-400 hover:border-green-300 hover:text-green-600 dark:hover:text-green-400 transition-colors"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-600 dark:text-gray-300 hover:border-green-300 hover:text-green-600 dark:hover:text-green-400 transition-colors"
             title="Recordar citas a los pacientes por WhatsApp"
           >
             <MessageCircle size={15} />
             Recordatorios
           </button>
-          <button
-            onClick={() => setShowTrash(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-500 dark:text-gray-400 hover:border-slate-300 transition-colors"
-            title="Ver citas eliminadas"
-          >
-            <Trash2 size={15} />
-            {deletedAppts.length > 0 && <span className="text-xs">({deletedAppts.length})</span>}
-          </button>
+
+          {/* Menú "Más": acciones secundarias */}
+          <div className="relative">
+            <button
+              onClick={() => setShowMore((v) => !v)}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-600 dark:text-gray-300 hover:border-slate-300 transition-colors"
+              title="Más opciones"
+            >
+              <MoreHorizontal size={16} />
+              Más
+              {deletedAppts.length > 0 && (
+                <span className="rounded-full bg-slate-100 dark:bg-gray-700 px-1.5 text-[10px]">{deletedAppts.length}</span>
+              )}
+            </button>
+            {showMore && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowMore(false)} />
+                <div className="absolute right-0 z-40 mt-1 w-60 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg py-1 text-sm">
+                  {[
+                    ...(calendarStatus?.configured
+                      ? [
+                          { icon: <RefreshCw size={14} />, label: "Sincronizar calendario (rápido)", onClick: () => syncCalendar.mutate() },
+                          { icon: <RefreshCw size={14} />, label: "Sincronizar calendario (completo)", onClick: () => syncCalendarFull.mutate() },
+                        ]
+                      : []),
+                    ...(clinicSlug
+                      ? [
+                          { icon: <Link2 size={14} />, label: "Ver página de reservas", onClick: () => window.open(`/reservar/${clinicSlug}`, "_blank", "noopener,noreferrer") },
+                          { icon: copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />, label: copied ? "¡Enlace copiado!" : "Copiar enlace de reservas", onClick: copyBookingLink, keepOpen: true },
+                          { icon: <QrCode size={14} />, label: "Ver QR de reservas", onClick: () => setShowQr(true) },
+                        ]
+                      : []),
+                    { icon: <Trash2 size={14} />, label: `Citas eliminadas${deletedAppts.length > 0 ? ` (${deletedAppts.length})` : ""}`, onClick: () => setShowTrash(true) },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      onClick={() => {
+                        item.onClick();
+                        if (!item.keepOpen) setShowMore(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-700"
+                    >
+                      <span className="text-slate-400 dark:text-gray-400">{item.icon}</span>
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <Button onClick={() => setNewApptDateStr(format(new Date(), "yyyy-MM-dd") + "T09:00:00")}>
             <CalendarPlus size={16} />
             Nueva cita
