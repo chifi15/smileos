@@ -50,6 +50,41 @@ def _serialize(entry) -> dict:
     }
 
 
+async def _refresh_finance_descriptions(db: AsyncSession, clinic_id, items: list[dict]) -> None:
+    """El texto de 'Registró/Editó' de una transacción refleja su valor actual (no el del momento de crearla)."""
+    from sqlalchemy import select
+    from app.models.finance import FinanceTransaction
+
+    ids: dict[uuid.UUID, None] = {}
+    for it in items:
+        if it["resource_type"] == "finance" and it["action"] in ("finance.created", "finance.updated") and it["resource_id"]:
+            try:
+                ids[uuid.UUID(it["resource_id"])] = None
+            except ValueError:
+                pass
+    if not ids:
+        return
+    rows = (
+        await db.execute(
+            select(FinanceTransaction).where(
+                FinanceTransaction.id.in_(list(ids)),
+                FinanceTransaction.clinic_id == clinic_id,
+                FinanceTransaction.deleted_at.is_(None),
+            )
+        )
+    ).scalars().all()
+    txs = {str(t.id): t for t in rows}
+    for it in items:
+        tx = txs.get(it["resource_id"]) if it["resource_type"] == "finance" else None
+        if not tx:
+            continue
+        amount = f"(C${float(tx.amount_cordobas):,.2f})"
+        if it["action"] == "finance.created":
+            it["description"] = f"Registró {'ingreso' if tx.type == 'ingreso' else 'egreso'}: {tx.description} {amount}"
+        elif it["action"] == "finance.updated":
+            it["description"] = f"Editó transacción: {tx.description} {amount}"
+
+
 @router.get("")
 async def get_audit_feed(
     user: Annotated[object, require_permission("view_settings")],
@@ -98,9 +133,11 @@ async def get_patient_history(
         page=page,
         per_page=per_page,
     )
+    data = [_serialize(e) for e in entries]
+    await _refresh_finance_descriptions(db, user.clinic_id, data)
     return {
         "success": True,
-        "data": [_serialize(e) for e in entries],
+        "data": data,
         "meta": {
             "total": total,
             "page": page,

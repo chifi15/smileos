@@ -422,7 +422,7 @@ async def update_transaction(
     await audit_service.log(
         db, clinic_id=user.clinic_id, user_id=user.id,
         action="finance.updated", resource_type="finance", resource_id=str(tx.id),
-        description=f"Editó transacción: {tx.description}",
+        description=f"Editó transacción: {tx.description} (C${float(tx.amount_cordobas):,.2f})",
         patient_id=tx.patient_id,
         metadata={"snapshot": _serialize(tx), "inventory_changes": inventory_changes},
     )
