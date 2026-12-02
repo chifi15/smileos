@@ -125,6 +125,32 @@ function PatientsContent() {
     router.replace(`${pathname}?${p.toString()}`);
   }
 
+  const paginationBar = meta && meta.pages > 1 ? (
+
+              <div className="flex items-center justify-between border-t border-slate-100 dark:border-gray-700 px-4 py-3">
+                <p className="text-xs text-slate-500 dark:text-gray-400">
+                  {(meta.page - 1) * meta.per_page + 1}–
+                  {Math.min(meta.page * meta.per_page, meta.total)} de {meta.total}
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => goPage(1)}>
+                    <ChevronsLeft size={14} />
+                  </Button>
+                  <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => goPage(page - 1)}>
+                    <ChevronLeft size={14} />
+                  </Button>
+                  <span className="px-2 text-xs text-slate-600 dark:text-gray-400">{page} / {meta.pages}</span>
+                  <Button variant="secondary" size="sm" disabled={page === meta.pages} onClick={() => goPage(page + 1)}>
+                    <ChevronRight size={14} />
+                  </Button>
+                  <Button variant="secondary" size="sm" disabled={page === meta.pages} onClick={() => goPage(meta.pages)}>
+                    <ChevronsRight size={14} />
+                  </Button>
+                </div>
+              </div>
+            
+  ) : null;
+
   return (
     <div className="p-4 sm:p-6 space-y-4 sm:space-y-5">
       {/* Plan limit banner */}
@@ -222,6 +248,13 @@ function PatientsContent() {
           />
         </div>
       </div>
+
+      {/* Pagination (arriba) */}
+      {paginationBar && (
+        <div className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
+          {paginationBar}
+        </div>
+      )}
 
       {/* Table */}
       <div className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
@@ -350,30 +383,8 @@ function PatientsContent() {
             </table>
             </div>
 
-            {/* Pagination */}
-            {meta && meta.pages > 1 && (
-              <div className="flex items-center justify-between border-t border-slate-100 dark:border-gray-700 px-4 py-3">
-                <p className="text-xs text-slate-500 dark:text-gray-400">
-                  {(meta.page - 1) * meta.per_page + 1}–
-                  {Math.min(meta.page * meta.per_page, meta.total)} de {meta.total}
-                </p>
-                <div className="flex items-center gap-1">
-                  <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => goPage(1)}>
-                    <ChevronsLeft size={14} />
-                  </Button>
-                  <Button variant="secondary" size="sm" disabled={page === 1} onClick={() => goPage(page - 1)}>
-                    <ChevronLeft size={14} />
-                  </Button>
-                  <span className="px-2 text-xs text-slate-600 dark:text-gray-400">{page} / {meta.pages}</span>
-                  <Button variant="secondary" size="sm" disabled={page === meta.pages} onClick={() => goPage(page + 1)}>
-                    <ChevronRight size={14} />
-                  </Button>
-                  <Button variant="secondary" size="sm" disabled={page === meta.pages} onClick={() => goPage(meta.pages)}>
-                    <ChevronsRight size={14} />
-                  </Button>
-                </div>
-              </div>
-            )}
+            {/* Pagination (abajo) */}
+            {paginationBar}
           </>
         )}
       </div>

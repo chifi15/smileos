@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { normalizeSearch } from "@/lib/utils";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -105,6 +105,17 @@ function QuickPaymentModal({
   const { data: products = [] } = useCostProducts();
   const { data: doctors = [] } = useDoctors();
   const create = useCreateTransaction(now.getFullYear(), now.getMonth() + 1);
+
+  // Materiales cuyo producto ya no existe en Costos Operativos (borrado/reemplazado):
+  // no se pueden descontar y se mostraban como código; se quitan de la lista.
+  useEffect(() => {
+    if (products.length === 0) return;
+    setUsedMaterials((prev) => {
+      if (!prev) return prev;
+      const valid = prev.filter((m) => products.some((pr) => pr.id === m.productId));
+      return valid.length === prev.length ? prev : valid;
+    });
+  }, [usedMaterials, products]);
 
   const treatment: ApiTreatment | null = treatments.find((t) => t.id === ctId) ?? null;
   const isMultiApt = (treatment?.appointments.length ?? 0) > 1;
