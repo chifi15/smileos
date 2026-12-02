@@ -606,6 +606,8 @@ export interface OdontogramTooth {
   condition: ToothCondition;
   notes: string | null;
   icdas?: number | null;
+  /** Diagnósticos adicionales en la misma pieza (el principal es `condition`) */
+  extra_conditions?: ToothCondition[];
   updated_at: string | null;
   updated_by: { id: string; full_name: string } | null;
 }
@@ -614,7 +616,7 @@ export interface OdontogramSnapshot {
   id: string;
   created_at: string;
   snapshot_notes: string | null;
-  teeth_data: Record<string, { condition: ToothCondition; notes: string | null }>;
+  teeth_data: Record<string, { condition: ToothCondition; notes: string | null; extra_conditions?: ToothCondition[] }>;
   created_by: { id: string; full_name: string } | null;
 }
 

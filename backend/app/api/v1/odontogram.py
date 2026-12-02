@@ -24,6 +24,7 @@ def _serialize_tooth(t) -> dict:
         "condition": t.condition,
         "notes": t.notes,
         "icdas": t.icdas,
+        "extra_conditions": t.extra_conditions or [],
         "updated_at": t.updated_at.isoformat() if t.updated_at else None,
         "updated_by": {"id": str(t.updated_by.id), "full_name": t.updated_by.full_name}
         if t.updated_by else None,
@@ -45,6 +46,7 @@ class ToothUpdate(BaseModel):
     condition: str | None = None
     notes: str | None = None
     icdas: int | None = Field(default=None, ge=0, le=6)
+    extra_conditions: list[str] | None = None
 
 
 class OdontogramUpdate(BaseModel):
@@ -175,6 +177,7 @@ async def copy_inicial_to_tratamiento(
             condition=t.condition,
             notes=t.notes,
             icdas=t.icdas,
+            extra_conditions=t.extra_conditions,
             updated_at=now,
             updated_by_id=user.id,
         ))

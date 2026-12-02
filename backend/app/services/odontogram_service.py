@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.models.odontogram import OdontogramTooth, OdontogramSnapshot, ADULT_TEETH
+from app.models.odontogram import OdontogramTooth, OdontogramSnapshot, ADULT_TEETH, TOOTH_CONDITIONS
 from app.models.patient import Patient
 from app.core.exceptions import NotFoundError
 
@@ -58,6 +58,7 @@ async def get_odontogram(
                 condition=src.condition if src else "sano",
                 notes=src.notes if src else None,
                 icdas=src.icdas if src else None,
+                extra_conditions=src.extra_conditions if src else None,
             )
             db.add(tooth)
             existing[num] = tooth
@@ -96,11 +97,22 @@ async def update_odontogram(
             continue
         if "condition" in data:
             tooth.condition = data["condition"]
+        if "extra_conditions" in data:
+            extras: list[str] = []
+            for c in data["extra_conditions"] or []:
+                if c in TOOTH_CONDITIONS and c != "sano" and c != tooth.condition and c not in extras:
+                    extras.append(c)
+            tooth.extra_conditions = extras or None
+        if tooth.condition == "sano":
+            tooth.extra_conditions = None
+        elif tooth.extra_conditions:
+            tooth.extra_conditions = [c for c in tooth.extra_conditions if c != tooth.condition] or None
         if "notes" in data:
             tooth.notes = data["notes"] or None
+        has_caries = tooth.condition == "caries" or "caries" in (tooth.extra_conditions or [])
         if "icdas" in data:
-            tooth.icdas = data["icdas"] if tooth.condition == "caries" else None
-        elif "condition" in data and data["condition"] != "caries":
+            tooth.icdas = data["icdas"] if has_caries else None
+        elif not has_caries:
             tooth.icdas = None
         tooth.updated_at = now
         tooth.updated_by_id = user_id
@@ -108,7 +120,7 @@ async def update_odontogram(
     await db.flush()
 
     snapshot_data = {
-        str(t.tooth_number): {"condition": t.condition, "notes": t.notes, "icdas": t.icdas}
+        str(t.tooth_number): {"condition": t.condition, "notes": t.notes, "icdas": t.icdas, "extra_conditions": t.extra_conditions or []}
         for t in tooth_map.values()
     }
     snapshot = OdontogramSnapshot(

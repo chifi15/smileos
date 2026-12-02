@@ -37,10 +37,11 @@ const CONDITION_STYLE: Record<ToothCondition, {
 };
 
 // Forma SVG del diente
-function ToothSVG({ isUpper, condition, isSelected }: {
+function ToothSVG({ isUpper, condition, isSelected, extras = [] }: {
   isUpper: boolean;
   condition: ToothCondition;
   isSelected: boolean;
+  extras?: ToothCondition[];
 }) {
   const style = CONDITION_STYLE[condition];
   const isMissing = condition === "extraido";
@@ -82,8 +83,42 @@ function ToothSVG({ isUpper, condition, isSelected }: {
         />
       )}
 
+      {/* Varios diagnósticos: un símbolo por cada uno, cada uno con su color */}
+      {extras.length > 0 && (
+        <>
+          {[condition, ...extras].map((c, i, arr) => {
+            const st = CONDITION_STYLE[c];
+            const cx = 14 + (i - (arr.length - 1) / 2) * 9;
+            return (
+              <text
+                key={c}
+                x={cx}
+                y={isUpper ? "26" : "22"}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fontSize="9"
+                fill={i === 0 ? st.label : st.border}
+                fontWeight="bold"
+              >
+                {st.symbol}
+              </text>
+            );
+          })}
+          {extras.map((c, i) => (
+            <rect
+              key={`bar-${c}`}
+              x={5 + i * (18 / extras.length)}
+              y={isUpper ? 34 : 2}
+              width={18 / extras.length}
+              height="3"
+              fill={CONDITION_STYLE[c].border}
+            />
+          ))}
+        </>
+      )}
+
       {/* Símbolo de condición */}
-      {style.symbol && (
+      {extras.length === 0 && style.symbol && (
         <text
           x="14"
           y={isUpper ? "26" : "22"}
@@ -127,7 +162,8 @@ interface ToothCellProps {
 
 function ToothCell({ tooth, number, isUpper, editable, onClick, isSelected }: ToothCellProps) {
   const condition = tooth?.condition ?? "sano";
-  const style = CONDITION_STYLE[condition];
+  const extras = (tooth?.extra_conditions ?? []).filter((c) => c !== condition && c !== "sano");
+  const allLabels = [condition, ...extras].map((c) => TOOTH_CONDITION_LABELS[c]).join(" + ");
 
   return (
     <div
@@ -136,10 +172,10 @@ function ToothCell({ tooth, number, isUpper, editable, onClick, isSelected }: To
         editable && "cursor-pointer",
       )}
       onClick={() => editable && onClick(number)}
-      title={`${number} — ${TOOTH_CONDITION_LABELS[condition]}${tooth?.icdas != null ? ` (ICDAS ${tooth.icdas})` : ""}`}
+      title={`${number} — ${allLabels}${tooth?.icdas != null ? ` (ICDAS ${tooth.icdas})` : ""}`}
     >
       {isUpper && (
-        <span className="text-[9px] font-mono text-slate-500 dark:text-gray-500">
+        <span className="text-[10px] font-mono font-semibold text-slate-700 dark:text-gray-200">
           {number}
         </span>
       )}
@@ -148,10 +184,10 @@ function ToothCell({ tooth, number, isUpper, editable, onClick, isSelected }: To
         editable && "hover:scale-110",
         isSelected && "scale-110 drop-shadow-md",
       )}>
-        <ToothSVG isUpper={isUpper} condition={condition} isSelected={isSelected} />
+        <ToothSVG isUpper={isUpper} condition={condition} isSelected={isSelected} extras={extras} />
       </div>
       {!isUpper && (
-        <span className="text-[9px] font-mono text-slate-500 dark:text-gray-500">
+        <span className="text-[10px] font-mono font-semibold text-slate-700 dark:text-gray-200">
           {number}
         </span>
       )}
@@ -165,12 +201,26 @@ function ToothCell({ tooth, number, isUpper, editable, onClick, isSelected }: To
 interface ToothEditorProps {
   tooth: OdontogramTooth | undefined;
   number: number;
-  onSave: (condition: ToothCondition, notes: string | null, icdas: number | null) => void;
+  onSave: (conditions: ToothCondition[], notes: string | null, icdas: number | null) => void;
   onClose: () => void;
 }
 
 function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
-  const [condition, setCondition] = useState<ToothCondition>(tooth?.condition ?? "sano");
+  // Lista de diagnósticos seleccionados; el primero es el principal (define el color del diente)
+  const [selected, setSelected] = useState<ToothCondition[]>(
+    tooth && tooth.condition !== "sano"
+      ? [tooth.condition, ...(tooth.extra_conditions ?? []).filter((c) => c !== tooth.condition && c !== "sano")]
+      : []
+  );
+  const condition: ToothCondition = selected[0] ?? "sano";
+  const hasCaries = selected.includes("caries");
+
+  function toggle(c: ToothCondition) {
+    setSelected((prev) => {
+      if (c === "sano") return [];
+      return prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c];
+    });
+  }
   const [notes, setNotes] = useState(tooth?.notes ?? "");
   const [icdas, setIcdas] = useState<number | null>(tooth?.icdas ?? null);
 
@@ -178,7 +228,7 @@ function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
     <div className="rounded-xl bg-white dark:bg-gray-800 shadow-2xl border border-slate-200 dark:border-gray-700 p-4 w-72">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <ToothSVG isUpper={true} condition={condition} isSelected={false} />
+          <ToothSVG isUpper={true} condition={condition} isSelected={false} extras={selected.slice(1)} />
           <h3 className="font-semibold text-slate-800 dark:text-white">Pieza {number}</h3>
         </div>
         <button onClick={onClose} className="text-slate-400 dark:text-gray-500 hover:text-slate-600 dark:hover:text-gray-300 text-xl leading-none">×</button>
@@ -187,11 +237,11 @@ function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
       <div className="grid grid-cols-1 gap-1 mb-3 max-h-64 overflow-y-auto">
         {ALL_CONDITIONS.map((c) => {
           const s = CONDITION_STYLE[c];
-          const isActive = condition === c;
+          const isActive = c === "sano" ? selected.length === 0 : selected.includes(c);
           return (
             <button
               key={c}
-              onClick={() => setCondition(c)}
+              onClick={() => toggle(c)}
               className={cn(
                 "flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition-all border-2",
                 isActive ? "shadow-sm scale-[1.02]" : "border-transparent hover:border-slate-200 dark:hover:border-gray-600 bg-slate-50 dark:bg-gray-700 hover:bg-white dark:hover:bg-gray-600"
@@ -208,7 +258,7 @@ function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
               >
                 {s.symbol ?? "·"}
               </span>
-              <span style={isActive ? { color: s.label } : { color: "#475569" }}>
+              <span className={isActive ? undefined : "text-slate-700 dark:text-gray-100"} style={isActive ? { color: s.label } : undefined}>
                 {TOOTH_CONDITION_LABELS[c]}
               </span>
             </button>
@@ -216,7 +266,7 @@ function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
         })}
       </div>
 
-      {condition === "caries" && (
+      {hasCaries && (
         <select
           value={icdas ?? ""}
           onChange={(e) => setIcdas(e.target.value === "" ? null : parseInt(e.target.value))}
@@ -245,7 +295,7 @@ function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
           Cancelar
         </button>
         <button
-          onClick={() => { onSave(condition, notes.trim() || null, condition === "caries" ? icdas : null); onClose(); }}
+          onClick={() => { onSave(selected.length ? selected : ["sano"], notes.trim() || null, hasCaries ? icdas : null); onClose(); }}
           className="px-4 py-1.5 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
         >
           Aplicar
@@ -258,7 +308,7 @@ function ToothEditor({ tooth, number, onSave, onClose }: ToothEditorProps) {
 interface Props {
   teeth: OdontogramTooth[];
   editable?: boolean;
-  onChange?: (toothNumber: number, condition: ToothCondition, notes: string | null, icdas: number | null) => void;
+  onChange?: (toothNumber: number, condition: ToothCondition, notes: string | null, icdas: number | null, extraConditions: ToothCondition[]) => void;
 }
 
 export default function OdontogramChart({ teeth, editable = false, onChange }: Props) {
@@ -269,8 +319,8 @@ export default function OdontogramChart({ teeth, editable = false, onChange }: P
     setSelectedTooth(num === selectedTooth ? null : num);
   }
 
-  function handleSave(num: number, condition: ToothCondition, notes: string | null, icdas: number | null) {
-    onChange?.(num, condition, notes, icdas);
+  function handleSave(num: number, conditions: ToothCondition[], notes: string | null, icdas: number | null) {
+    onChange?.(num, conditions[0], notes, icdas, conditions.slice(1));
     setSelectedTooth(null);
   }
 
@@ -281,7 +331,7 @@ export default function OdontogramChart({ teeth, editable = false, onChange }: P
         {ALL_CONDITIONS.map((c) => {
           const s = CONDITION_STYLE[c];
           return (
-            <span key={c} className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-gray-400">
+            <span key={c} className="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-gray-200">
               <span
                 className="inline-flex w-4 h-4 items-center justify-center rounded border-2 text-[9px] font-bold shrink-0"
                 style={{ backgroundColor: s.bg, borderColor: s.border, color: s.label }}
@@ -314,7 +364,7 @@ export default function OdontogramChart({ teeth, editable = false, onChange }: P
         {/* Línea de oclusión */}
         <div className="my-3 flex items-center gap-2">
           <div className="flex-1 border-t-2 border-dashed border-slate-300 dark:border-gray-600" />
-          <span className="text-[10px] text-slate-400 dark:text-gray-500 whitespace-nowrap px-1">línea de oclusión</span>
+          <span className="text-[10px] text-slate-500 dark:text-gray-300 whitespace-nowrap px-1">línea de oclusión</span>
           <div className="flex-1 border-t-2 border-dashed border-slate-300 dark:border-gray-600" />
         </div>
 
@@ -335,8 +385,8 @@ export default function OdontogramChart({ teeth, editable = false, onChange }: P
       </div>
 
       {editable && (
-        <p className="mt-2 text-center text-[11px] text-slate-400 dark:text-gray-500">
-          Haz clic en cualquier pieza para registrar su diagnóstico
+        <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-gray-300">
+          Haz clic en cualquier pieza para registrar su diagnóstico (puedes marcar varios)
         </p>
       )}
 
@@ -348,7 +398,7 @@ export default function OdontogramChart({ teeth, editable = false, onChange }: P
             <ToothEditor
               number={selectedTooth}
               tooth={toothMap.get(selectedTooth)}
-              onSave={(condition, notes, icdas) => handleSave(selectedTooth, condition, notes, icdas)}
+              onSave={(conditions, notes, icdas) => handleSave(selectedTooth, conditions, notes, icdas)}
               onClose={() => setSelectedTooth(null)}
             />
           </div>

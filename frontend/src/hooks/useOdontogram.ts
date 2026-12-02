@@ -26,7 +26,7 @@ export function useUpdateOdontogram(
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: {
-      teeth: Record<number, { condition?: string; notes?: string | null; icdas?: number | null }>;
+      teeth: Record<number, { condition?: string; notes?: string | null; icdas?: number | null; extra_conditions?: string[] }>;
       snapshot_notes?: string | null;
     }) => {
       const { data } = await apiClient.patch(

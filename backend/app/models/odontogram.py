@@ -50,6 +50,8 @@ class OdontogramTooth(UUIDMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Nivel ICDAS (0-6), solo cuando la condición es caries
     icdas: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    # Diagnósticos adicionales en la misma pieza (p. ej. amalgama + caries); `condition` es el principal
+    extra_conditions: Mapped[list | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True

@@ -98,6 +98,7 @@ interface PendingChange {
   condition: ToothCondition;
   notes: string | null;
   icdas?: number | null;
+  extra_conditions?: ToothCondition[];
 }
 
 // ─── Snapshot Viewer ──────────────────────────────────────────────────────────
@@ -168,7 +169,7 @@ function SnapshotViewer({ patientId, kind, onClose }: {
                       <div key={num} className="flex items-center gap-2 text-xs">
                         <span className="w-8 font-mono text-slate-500 dark:text-gray-400">{num}</span>
                         <span className="font-medium text-slate-700 dark:text-gray-300">
-                          {TOOTH_CONDITION_LABELS[v.condition]}
+                          {[v.condition, ...(v.extra_conditions ?? [])].map((c) => TOOTH_CONDITION_LABELS[c]).join(" + ")}
                         </span>
                         {v.notes && <span className="text-slate-400 dark:text-gray-500">— {v.notes}</span>}
                       </div>
@@ -217,19 +218,22 @@ function OdontogramSection({ patientId, kind }: { patientId: string; kind: strin
       updated_by: null,
     };
     const pending = pendingChanges[num];
-    return pending ? { ...base, condition: pending.condition, notes: pending.notes, icdas: pending.icdas ?? null } : base;
+    return pending ? { ...base, condition: pending.condition, notes: pending.notes, icdas: pending.icdas ?? null, extra_conditions: pending.extra_conditions ?? [] } : base;
   });
 
-  function handleToothChange(num: number, condition: ToothCondition, notes: string | null, icdas: number | null) {
+  function handleToothChange(num: number, condition: ToothCondition, notes: string | null, icdas: number | null, extra_conditions: ToothCondition[] = []) {
     // Optimistic update for immediate visual feedback; save persists to DB right away.
-    setPendingChanges((prev) => ({ ...prev, [num]: { condition, notes, icdas } }));
-    update.mutate({ teeth: { [num]: { condition, notes, icdas } }, snapshot_notes: null });
+    setPendingChanges((prev) => ({ ...prev, [num]: { condition, notes, icdas, extra_conditions } }));
+    update.mutate({ teeth: { [num]: { condition, notes, icdas, extra_conditions } }, snapshot_notes: null });
   }
 
   // Aplica en bloque las propuestas de la IA ya revisadas por el odontólogo
   function handleApplyAi(changes: Record<number, { condition: ToothCondition; icdas: number | null; notes: string | null }>) {
-    setPendingChanges((prev) => ({ ...prev, ...changes }));
-    update.mutate({ teeth: changes, snapshot_notes: "Propuesta de IA (fotos) revisada por el odontólogo" });
+    const withExtras = Object.fromEntries(
+      Object.entries(changes).map(([k, v]) => [k, { ...v, extra_conditions: [] as ToothCondition[] }])
+    );
+    setPendingChanges((prev) => ({ ...prev, ...withExtras }));
+    update.mutate({ teeth: withExtras, snapshot_notes: "Propuesta de IA (fotos) revisada por el odontólogo" });
   }
 
   const affected = previewTeeth.filter((t) => t.condition !== "sano");
@@ -317,9 +321,9 @@ function OdontogramSection({ patientId, kind }: { patientId: string; kind: strin
                       </span>
                       <div>
                         <span className={`font-mono font-bold mr-1.5 ${colors.text}`}>{t.tooth_number}</span>
-                        <span className={`font-medium ${colors.text}`}>{TOOTH_CONDITION_LABELS[t.condition]}{t.icdas != null ? ` · ICDAS ${t.icdas}` : ""}</span>
+                        <span className={`font-medium ${colors.text}`}>{[t.condition, ...(t.extra_conditions ?? [])].map((c) => TOOTH_CONDITION_LABELS[c]).join(" + ")}{t.icdas != null ? ` · ICDAS ${t.icdas}` : ""}</span>
                         {t.notes && (
-                          <p className="text-slate-500 dark:text-gray-400 truncate mt-0.5">{t.notes}</p>
+                          <p className="text-slate-700 truncate mt-0.5">{t.notes}</p>
                         )}
                       </div>
                     </div>
