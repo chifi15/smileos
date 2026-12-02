@@ -141,6 +141,11 @@ function invalidateFinanceRelated(qc: ReturnType<typeof useQueryClient>, year: n
   qc.invalidateQueries({ queryKey: keys.summary(year, month) });
   qc.invalidateQueries({ queryKey: keys.honorarios(year, month) });
   qc.invalidateQueries({ queryKey: ["costos", "products"] });
+  // Historial de cambios del paciente y detalle de la transacción (cache de 5 min)
+  qc.invalidateQueries({ queryKey: ["finance-tx"] });
+  qc.invalidateQueries({ queryKey: ["audit"] });
+  qc.invalidateQueries({ queryKey: ["finances-patient-txs"] });
+  qc.invalidateQueries({ queryKey: ["finances-by-patient"] });
   // Invalidar todos los reportes
   qc.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("report") });
 }
@@ -419,6 +424,8 @@ export function useRestoreTransaction(year: number, month: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["finances", year, month] });
       qc.invalidateQueries({ queryKey: ["finances", "deleted", year, month] });
+      qc.invalidateQueries({ queryKey: ["finance-tx"] });
+      qc.invalidateQueries({ queryKey: ["audit"] });
       toast.success("Transacción restaurada.");
     },
     onError: () => toast.error("Error al restaurar la transacción."),
