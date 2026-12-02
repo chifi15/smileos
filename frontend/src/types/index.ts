@@ -764,6 +764,8 @@ export interface AuditLogChanges {
   operational_cost_to?: number | null;
   // Snapshot de transacción de finanzas
   snapshot?: FinanceTransaction;
+  // Qué cambió en una edición de transacción (antes → después)
+  diff?: Array<{ label: string; before: string; after: string }>;
   // Cambios de inventario al editar transacción
   inventory_changes?: string[];
 }

@@ -25,6 +25,32 @@ _MIME_TO_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "
 _MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
+_DIFF_FIELDS = [
+    ("amount_cordobas", "Monto", lambda v: f"C$ {v:,.2f}"),
+    ("description", "Descripción", None),
+    ("category", "Categoría", None),
+    ("transaction_date", "Fecha", lambda v: str(v)[:10]),
+    ("patient", "Paciente", lambda v: v["full_name"]),
+    ("procedure", "Procedimiento", lambda v: v["name"]),
+    ("doctor", "Doctor", lambda v: v["full_name"]),
+    ("procedure_quantity", "Cantidad", None),
+    ("invoice_number", "N° comprobante", None),
+    ("notes", "Notas", None),
+]
+
+
+def _build_diff(before: dict, after: dict) -> list[dict]:
+    """Lista legible de campos que cambiaron en una edición (antes → después)."""
+    out = []
+    for key, label, fmt in _DIFF_FIELDS:
+        b, a = before.get(key), after.get(key)
+        if b == a or (b in (None, "") and a in (None, "")):
+            continue
+        show = lambda v: "—" if v in (None, "") else (fmt(v) if fmt else str(v))
+        out.append({"label": label, "before": show(b), "after": show(a)})
+    return out
+
+
 def _serialize(t) -> dict:
     return {
         "id": str(t.id),
@@ -359,6 +385,7 @@ async def update_transaction(
         .options(*_LOAD)
     )
     old_tx = old_result.scalar_one_or_none()
+    before_snapshot = _serialize(old_tx) if old_tx else None
     old_materials: dict[str, float] = {}
     if old_tx and old_tx.deducted_materials:
         for m in old_tx.deducted_materials:
@@ -424,7 +451,11 @@ async def update_transaction(
         action="finance.updated", resource_type="finance", resource_id=str(tx.id),
         description=f"Editó transacción: {tx.description} (C${float(tx.amount_cordobas):,.2f})",
         patient_id=tx.patient_id,
-        metadata={"snapshot": _serialize(tx), "inventory_changes": inventory_changes},
+        metadata={
+            "snapshot": _serialize(tx),
+            "inventory_changes": inventory_changes,
+            "diff": _build_diff(before_snapshot, _serialize(tx)) if before_snapshot else [],
+        },
     )
     return {"success": True, "data": _serialize(tx)}
 

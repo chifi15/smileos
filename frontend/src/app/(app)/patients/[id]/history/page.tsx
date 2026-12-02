@@ -235,6 +235,12 @@ function DetailModal({ entry, onClose }: { entry: AuditLog; onClose: () => void 
               </p>
             ) : (
               <div className="space-y-4">
+                {entry.changes?.diff && entry.changes.diff.length > 0 && (
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 dark:text-gray-400">Cambios realizados en esta edición</p>
+                    <TxDiffList diff={entry.changes.diff} />
+                  </div>
+                )}
                 {/* Tipo y monto */}
                 <div className="rounded-xl border border-slate-100 dark:border-gray-700 p-4 flex items-center gap-4">
                   <div className={`rounded-full p-2.5 ${tx.type === "ingreso" ? "bg-green-100 dark:bg-green-900/30" : "bg-red-100 dark:bg-red-900/30"}`}>
@@ -357,6 +363,22 @@ function DetailModal({ entry, onClose }: { entry: AuditLog; onClose: () => void 
 
 // ─── AuditEntry row ───────────────────────────────────────────────────────────
 
+function TxDiffList({ diff }: { diff: Array<{ label: string; before: string; after: string }> }) {
+  if (!diff.length) return null;
+  return (
+    <ul className="mt-1.5 space-y-0.5 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-100 dark:border-amber-800/30 px-3 py-2">
+      {diff.map((d, i) => (
+        <li key={i} className="text-xs text-slate-700 dark:text-gray-200">
+          <span className="font-semibold">{d.label}:</span>{" "}
+          <span className="line-through text-slate-500 dark:text-gray-400">{d.before}</span>
+          {" → "}
+          <span className="font-semibold text-slate-900 dark:text-white">{d.after}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function AuditEntry({ entry, onClick }: { entry: AuditLog; onClick: (e: AuditLog) => void }) {
   const color = RESOURCE_COLORS[entry.resource_type] ?? "bg-slate-100 text-slate-600";
   const date = parseISO(entry.created_at);
@@ -374,6 +396,7 @@ function AuditEntry({ entry, onClick }: { entry: AuditLog; onClick: (e: AuditLog
       <div className="min-w-0 flex-1">
         <p className="text-sm text-slate-800 dark:text-white">{entry.description ?? entry.action}</p>
         {entry.changes && !entry.changes.snapshot && <ChangesDiff changes={entry.changes} />}
+        {entry.changes?.diff && <TxDiffList diff={entry.changes.diff} />}
         <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400 dark:text-gray-500">
           {entry.user && <span>{entry.user.full_name}</span>}
           {entry.user && <span>·</span>}
