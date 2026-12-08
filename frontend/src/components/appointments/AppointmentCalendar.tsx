@@ -8,7 +8,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import type { EventClickArg, DatesSetArg, EventContentArg } from "@fullcalendar/core";
 import esLocale from "@fullcalendar/core/locales/es";
 import { AppointmentFull, AppointmentStatus } from "@/types";
-import { CalendarEvent, useGcalEventColors } from "@/hooks/useCalendar";
+import { CalendarEvent, useGcalEventColors, useCalendarStatus } from "@/hooks/useCalendar";
 
 const STATUS_BG: Record<AppointmentStatus, string> = {
   scheduled: "#94a3b8",
@@ -66,6 +66,7 @@ export default function AppointmentCalendar({
     if (gotoDate) calRef.current?.getApi().gotoDate(gotoDate.slice(0, 10));
   }, [gotoDate]);
   const { data: gcalColorMap = {} } = useGcalEventColors();
+  const { data: calStatus } = useCalendarStatus();
 
   const smileosEvents = appointments.map((appt) => {
     const bg = (appt.gcal_color_id && gcalColorMap[appt.gcal_color_id])
@@ -127,8 +128,12 @@ export default function AppointmentCalendar({
             const y = start.getFullYear();
             const m = start.getMonth() + 1;
             const d = start.getDate();
+            // authuser = correo de la cuenta conectada a SmileOS, para que Google abra
+            // el calendario de la clínica y no otra cuenta que tengas iniciada en el navegador.
+            const account = calStatus?.calendar_id;
+            const authuser = account && account.includes("@") ? `?authuser=${encodeURIComponent(account)}` : "";
             window.open(
-              `https://calendar.google.com/calendar/u/1/r/day/${y}/${m}/${d}`,
+              `https://calendar.google.com/calendar/r/day/${y}/${m}/${d}${authuser}`,
               "_blank"
             );
             return;
