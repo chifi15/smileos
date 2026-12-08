@@ -51,8 +51,14 @@ export function clearProactiveRefresh() {
   }
 }
 
-// Si el servidor no responde al iniciar, no dejar el spinner para siempre
-const INIT_TIMEOUT_MS = 12_000;
+// El servidor gratuito puede tardar en despertar (hasta ~1 min). Solo un 401 significa "sin sesión":
+// un timeout o un error de red se reintenta para no sacar al usuario por una demora.
+const INIT_TIMEOUT_MS = 25_000;
+const INIT_MAX_ATTEMPTS = 4;
+
+function isUnauthorized(err: unknown): boolean {
+  return (err as { response?: { status?: number } })?.response?.status === 401;
+}
 
 // ─── Provider ───────────────────────────────────────────────────────────────
 
@@ -70,26 +76,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     async function initSession() {
-      try {
-        const { data: refreshData } = await apiClient.post<{
-          data: { access_token: string };
-        }>("/api/v1/auth/refresh", undefined, { timeout: INIT_TIMEOUT_MS });
+      for (let attempt = 1; attempt <= INIT_MAX_ATTEMPTS; attempt++) {
+        try {
+          const { data: refreshData } = await apiClient.post<{
+            data: { access_token: string };
+          }>("/api/v1/auth/refresh", undefined, { timeout: INIT_TIMEOUT_MS });
 
-        setAccessToken(refreshData.data.access_token);
+          setAccessToken(refreshData.data.access_token);
 
-        const { data: meData } = await apiClient.get<{
-          data: AuthUser;
-        }>("/api/v1/auth/me", { timeout: INIT_TIMEOUT_MS });
+          const { data: meData } = await apiClient.get<{
+            data: AuthUser;
+          }>("/api/v1/auth/me", { timeout: INIT_TIMEOUT_MS });
 
-        setUser(meData.data, refreshData.data.access_token);
+          setUser(meData.data, refreshData.data.access_token);
 
-        scheduleProactiveRefresh(refreshData.data.access_token, () => {
-          logout();
-          window.location.href = "/login";
-        });
-      } catch {
-        setInitialized();
+          scheduleProactiveRefresh(refreshData.data.access_token, () => {
+            logout();
+            window.location.href = "/login";
+          });
+          return;
+        } catch (err) {
+          // 401 = no hay sesión guardada (o expiró): se muestra el login.
+          // Cualquier otra falla (servidor dormido, red): reintentar antes de rendirse.
+          if (isUnauthorized(err) || attempt === INIT_MAX_ATTEMPTS) break;
+          await new Promise((r) => setTimeout(r, 2000));
+        }
       }
+      setInitialized();
     }
 
     initSession();

@@ -37,14 +37,22 @@ def _set_refresh_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,
         secure=settings.is_production,
-        samesite="lax",
+        # El frontend (Vercel) y el backend (Render) están en dominios distintos: la cookie debe
+        # poder viajar entre sitios para que la sesión sobreviva a recargar la página.
+        samesite="none" if settings.is_production else "lax",
         max_age=_COOKIE_MAX_AGE,
         path="/api/v1/auth",
     )
 
 
 def _clear_refresh_cookie(response: Response) -> None:
-    response.delete_cookie(key=REFRESH_TOKEN_COOKIE, path="/api/v1/auth")
+    response.delete_cookie(
+        key=REFRESH_TOKEN_COOKIE,
+        path="/api/v1/auth",
+        secure=settings.is_production,
+        httponly=True,
+        samesite="none" if settings.is_production else "lax",
+    )
 
 
 @router.post("/register", response_model=dict, status_code=201)
