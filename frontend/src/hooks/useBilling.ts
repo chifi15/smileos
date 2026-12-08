@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import apiClient from "@/lib/api-client";
 
 export interface PlanStatus {
-  plan: "free" | "plus" | "pro";
+  plan: "free" | "pro" | "ultra";
   plan_name: string;
   price_usd: number;
   patient_count: number;

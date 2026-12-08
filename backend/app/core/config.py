@@ -72,8 +72,8 @@ class Settings(BaseSettings):
     paypal_client_id: str = ""
     paypal_client_secret: str = ""
     paypal_webhook_id: str = ""
-    paypal_plan_pro: str = ""     # ID del plan de PayPal (P-...) del plan Plus ($29). Nombre de variable histórico: no se renombra para no tocar Render
-    paypal_plan_clinic: str = ""  # ID del plan de PayPal (P-...) del plan Pro ($59). Nombre de variable histórico
+    paypal_plan_pro: str = ""     # ID del plan de PayPal (P-...) del plan Pro ($29). Nombre de variable histórico: no se renombra para no tocar Render
+    paypal_plan_clinic: str = ""  # ID del plan de PayPal (P-...) del plan Ultra ($59). Nombre de variable histórico
 
     # Monitoreo de errores (Sentry); vacío = desactivado
     sentry_dsn: str = ""
@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     @property
     def paypal_plan_map(self) -> dict[str, str]:
         """ID de plan de PayPal -> plan de smileos."""
-        m = {self.paypal_plan_pro: "plus", self.paypal_plan_clinic: "pro"}
+        m = {self.paypal_plan_pro: "pro", self.paypal_plan_clinic: "ultra"}
         return {k: v for k, v in m.items() if k}
 
     @property

@@ -79,7 +79,7 @@ async def paypal_config(user: CurrentUser):
             "enabled": True,
             "env": cfg.paypal_env,
             "client_id": cfg.paypal_client_id,
-            "plans": {"plus": cfg.paypal_plan_pro, "pro": cfg.paypal_plan_clinic},
+            "plans": {"pro": cfg.paypal_plan_pro, "ultra": cfg.paypal_plan_clinic},
             "clinic_id": str(user.clinic_id),  # se envía a PayPal como custom_id
         },
     }

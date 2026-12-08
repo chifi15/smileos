@@ -299,8 +299,8 @@ function PlanTab({
 
   const plans = [
     { key: "free", label: "Free", sub: "30 pacientes", color: "border-slate-300 dark:border-gray-600" },
-    { key: "plus", label: "Plus", sub: "Ilimitado · $29/mes", color: "border-blue-400" },
-    { key: "pro", label: "Pro", sub: "Ilimitado · $59/mes", color: "border-violet-500" },
+    { key: "pro", label: "Pro", sub: "Ilimitado · $29/mes", color: "border-blue-400" },
+    { key: "ultra", label: "Ultra", sub: "Ilimitado · $59/mes", color: "border-violet-500" },
   ];
 
   async function save() {
@@ -413,7 +413,7 @@ interface PaymentRow {
   created_at: string;
 }
 
-const PLAN_PRICE: Record<string, number> = { plus: 29, pro: 59 };
+const PLAN_PRICE: Record<string, number> = { pro: 29, ultra: 59 };
 
 function PaymentsSection({
   clinic,
@@ -426,7 +426,7 @@ function PaymentsSection({
   plan: string;
   onPaid: (plan: string, expiresAt: string) => void;
 }) {
-  const [payPlan, setPayPlan] = useState<string>(plan === "pro" ? "pro" : "plus");
+  const [payPlan, setPayPlan] = useState<string>(plan === "ultra" ? "ultra" : "pro");
   const [months, setMonths] = useState(1);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("Transferencia");
@@ -478,8 +478,8 @@ function PaymentsSection({
       <div className="grid grid-cols-2 gap-3">
         <label className="text-xs text-slate-500 dark:text-gray-400">Plan
           <select value={payPlan} onChange={(e) => setPayPlan(e.target.value)} className={`${input} w-full mt-1`}>
-            <option value="plus">Plus ($29/mes)</option>
-            <option value="pro">Pro ($59/mes)</option>
+            <option value="pro">Pro ($29/mes)</option>
+            <option value="ultra">Ultra ($59/mes)</option>
           </select>
         </label>
         <label className="text-xs text-slate-500 dark:text-gray-400">Meses pagados
