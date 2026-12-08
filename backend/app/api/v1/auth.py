@@ -23,7 +23,10 @@ from app.services.auth_service import (
 from app.services.email_service import send_password_reset_email
 from app.services import google_oauth_service as google_oauth
 from fastapi.responses import RedirectResponse
-from app.core.rate_limit import limiter
+from app.core.rate_limit import (
+    limiter, client_ip, raise_if_locked,
+    login_email_guard, login_ip_guard, password_guard,
+)
 
 settings = get_settings()
 router = APIRouter(prefix="/auth", tags=["Autenticación"])
@@ -57,6 +60,7 @@ def _clear_refresh_cookie(response: Response) -> None:
 
 @router.post("/register", response_model=dict, status_code=201)
 @limiter.limit("5/minute")
+@limiter.limit("10/hour")
 async def register(
     request: Request,
     body: RegisterRequest,
@@ -88,15 +92,24 @@ async def register(
 
 @router.post("/login", response_model=dict)
 @limiter.limit("10/minute")
+@limiter.limit("60/hour")
 async def login(
     request: Request,
     body: LoginRequest,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
+    email_key = body.email.strip().lower()
+    ip_key = client_ip(request)
+    # Bloqueo tras muchos fallos (frena adivinar contraseñas aunque cambien de IP)
+    raise_if_locked((login_email_guard, email_key), (login_ip_guard, ip_key))
+
     user = await authenticate_user(db, body.email, body.password)
     if not user:
+        login_email_guard.fail(email_key)
+        login_ip_guard.fail(ip_key)
         raise UnauthorizedError("Email o contraseña incorrectos.")
+    login_email_guard.reset(email_key)
 
     access_token, raw_refresh = await issue_tokens(db, user)
     _set_refresh_cookie(response, raw_refresh)
@@ -208,6 +221,7 @@ async def google_callback(
 
 @router.post("/forgot-password")
 @limiter.limit("3/minute")
+@limiter.limit("10/hour")
 async def forgot_password(
     request: Request,
     body: ForgotPasswordRequest,
@@ -225,6 +239,7 @@ async def forgot_password(
 
 @router.post("/reset-password")
 @limiter.limit("5/minute")
+@limiter.limit("20/hour")
 async def reset_password(
     request: Request,
     body: ResetPasswordRequest,
@@ -239,15 +254,21 @@ async def reset_password(
 
 
 @router.post("/change-password")
+@limiter.limit("10/minute")
 async def change_password_endpoint(
+    request: Request,
     body: ChangePasswordRequest,
     response: Response,
     user: CurrentUser,
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
+    pw_key = str(user.id)
+    raise_if_locked((password_guard, pw_key))
     success = await change_password(db, user, body.current_password, body.new_password)
     if not success:
+        password_guard.fail(pw_key)
         raise ValidationError("La contraseña actual es incorrecta.")
+    password_guard.reset(pw_key)
 
     _clear_refresh_cookie(response)
     return {

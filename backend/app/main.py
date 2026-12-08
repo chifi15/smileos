@@ -4,7 +4,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.core.config import get_settings
@@ -55,7 +54,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
     CORSMiddleware,
@@ -79,6 +77,18 @@ def _cors_headers(request: Request) -> dict:
             "Vary": "Origin",
         }
     return {}
+
+
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={
+            "success": False,
+            "error": {"code": "RATE_LIMITED", "message": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo."},
+        },
+        headers={"Retry-After": "60", **_cors_headers(request)},
+    )
 
 
 @app.exception_handler(SmileOSException)
