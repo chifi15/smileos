@@ -466,7 +466,14 @@ async def get_treatments(db: AsyncSession, clinic_id: uuid.UUID) -> list[CostTre
     return list(result.scalars().all())
 
 
+async def _check_catalog_ref(db: AsyncSession, clinic_id: uuid.UUID, data: dict) -> None:
+    from app.core.tenancy import ensure_in_clinic
+    from app.models.treatment import ProcedureCatalog
+    await ensure_in_clinic(db, ProcedureCatalog, data.get("procedure_catalog_id"), clinic_id, "Procedimiento")
+
+
 async def create_treatment(db: AsyncSession, clinic_id: uuid.UUID, data: dict, appointments: list[dict]) -> CostTreatment:
+    await _check_catalog_ref(db, clinic_id, data)
     result = await db.execute(
         select(CostTreatment.sort_order)
         .where(CostTreatment.clinic_id == clinic_id)
@@ -529,6 +536,7 @@ async def update_treatment(db: AsyncSession, clinic_id: uuid.UUID, treatment_id:
     obj = result.scalar_one_or_none()
     if not obj:
         return None
+    await _check_catalog_ref(db, clinic_id, data)
     for k, v in data.items():
         setattr(obj, k, v)
     await db.flush()

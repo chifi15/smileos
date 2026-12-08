@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_verify_token: str = "smileos_wa_verify_2026"
+    # Clínica a la que responde el bot (slug). Sin esto, solo responde si hay UNA clínica activa.
+    whatsapp_clinic_slug: str = ""
+    # App Secret de Meta: si está definido, se exige la firma X-Hub-Signature-256 en el webhook.
+    whatsapp_app_secret: str = ""
 
     # Google Gemini (bot WhatsApp — gratis)
     gemini_api_key: str = ""

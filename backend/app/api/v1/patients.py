@@ -363,6 +363,9 @@ async def create_evolution(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     from app.models.evolution import PatientEvolution
+    from app.core.tenancy import ensure_in_clinic
+    from app.models.patient import Patient as _Patient
+    await ensure_in_clinic(db, _Patient, patient_id, user.clinic_id, "Paciente")
     evo = PatientEvolution(
         clinic_id=user.clinic_id,
         patient_id=patient_id,

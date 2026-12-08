@@ -126,6 +126,11 @@ async def create_appointment(
         scheduled_at = scheduled_at.replace(tzinfo=CLINIC_TZ)
     scheduled_at = scheduled_at.astimezone(timezone.utc)
 
+    from app.core.tenancy import ensure_in_clinic
+    from app.models.patient import Patient
+    from app.models.user import User
+    await ensure_in_clinic(db, Patient, data.patient_id, clinic_id, "Paciente")
+    await ensure_in_clinic(db, User, data.dentist_id, clinic_id, "Doctor")
     await _validate_slot(db, clinic_id, data.dentist_id, scheduled_at, data.duration_minutes)
 
     appt = Appointment(
@@ -158,6 +163,15 @@ async def update_appointment(
         raise ValidationError("Solo se pueden editar citas en estado 'programada' o 'confirmada'.")
 
     update_data = data.model_dump(exclude_unset=True)
+
+    if update_data.get("dentist_id") is not None:
+        from app.core.tenancy import ensure_in_clinic
+        from app.models.user import User
+        await ensure_in_clinic(db, User, update_data["dentist_id"], clinic_id, "Doctor")
+    if update_data.get("patient_id") is not None:
+        from app.core.tenancy import ensure_in_clinic
+        from app.models.patient import Patient
+        await ensure_in_clinic(db, Patient, update_data["patient_id"], clinic_id, "Paciente")
 
     scheduled_at = update_data.get("scheduled_at", appt.scheduled_at)
     duration = update_data.get("duration_minutes", appt.duration_minutes)

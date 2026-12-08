@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, require_permission
+from datetime import timedelta
+from jose import jwt, JWTError
 from app.core.config import get_settings
 from app.models.clinic import ClinicSettings
 from app.models.calendar import CalendarEvent
@@ -27,7 +29,12 @@ async def oauth_authorize(
     """Devuelve la URL de consentimiento de Google (el frontend redirige)."""
     if not get_settings().google_client_id:
         raise HTTPException(status_code=503, detail="Google OAuth no configurado en el servidor.")
-    state = str(user.clinic_id)
+    # El state va firmado y caduca: así nadie puede inventar un callback para otra clínica.
+    state = jwt.encode(
+        {"clinic": str(user.clinic_id), "type": "gcal_oauth",
+         "exp": datetime.now(timezone.utc) + timedelta(minutes=15)},
+        get_settings().secret_key, algorithm=get_settings().algorithm,
+    )
     url = oauth.build_auth_url(state)
     return {"success": True, "data": {"url": url}}
 
@@ -39,6 +46,14 @@ async def oauth_callback(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Google redirige aquí tras el consentimiento. Guarda el refresh_token."""
+    try:
+        claims = jwt.decode(state, get_settings().secret_key, algorithms=[get_settings().algorithm])
+        if claims.get("type") != "gcal_oauth":
+            raise JWTError("tipo de state incorrecto")
+        clinic_id = uuid.UUID(claims["clinic"])
+    except (JWTError, KeyError, ValueError):
+        return RedirectResponse(f"{get_settings().frontend_url}/settings?google=error")
+
     try:
         tokens = await oauth.exchange_code(code)
     except Exception:
@@ -55,7 +70,6 @@ async def oauth_callback(
     except Exception:
         calendar_id = "primary"
 
-    clinic_id = uuid.UUID(state)
     result = await db.execute(
         select(ClinicSettings).where(ClinicSettings.clinic_id == clinic_id)
     )

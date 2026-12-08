@@ -545,6 +545,10 @@ async def grant_bonus(
     account = await get_account_for_patient(db, clinic_id, patient_id)
     points = cfg["points_table"].get(bonus_type, 0)
 
+    from app.core.tenancy import ensure_in_clinic
+    from app.models.appointment import Appointment as _Appt
+    await ensure_in_clinic(db, _Appt, appointment_id, clinic_id, "Cita")
+
     await _add_transaction(db, account, appointment_id, bonus_type, points)
 
     old_level = account.level

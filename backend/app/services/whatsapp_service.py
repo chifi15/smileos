@@ -113,12 +113,19 @@ async def _call_gemini(system_prompt: str, messages: list[dict]) -> dict:
 
 
 async def _get_clinic(db: AsyncSession) -> Clinic | None:
-    return await db.scalar(
+    """Clínica que atiende el bot. Un solo número de WhatsApp = una sola clínica:
+    si hay varias activas y no se configuró WHATSAPP_CLINIC_SLUG, el bot no responde
+    (para no mezclar pacientes ni citas entre clínicas)."""
+    base = (
         select(Clinic)
         .options(selectinload(Clinic.settings), selectinload(Clinic.working_hours))
-        .where(Clinic.is_active == True)
-        .limit(1)
+        .where(Clinic.is_active == True)  # noqa: E712
     )
+    slug = (settings.whatsapp_clinic_slug or "").strip()
+    if slug:
+        return await db.scalar(base.where(Clinic.slug == slug))
+    clinics = (await db.execute(base.limit(2))).scalars().all()
+    return clinics[0] if len(clinics) == 1 else None
 
 
 async def _get_catalog(db: AsyncSession, clinic_id: uuid.UUID) -> list[dict]:

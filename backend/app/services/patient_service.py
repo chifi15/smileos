@@ -48,6 +48,8 @@ async def create_patient(
     db: AsyncSession, clinic_id: uuid.UUID, data: PatientCreate
 ) -> Patient:
     await _check_patient_limit(db, clinic_id)
+    from app.core.tenancy import ensure_in_clinic
+    await ensure_in_clinic(db, Patient, data.referred_by_patient_id, clinic_id, "Paciente referidor")
 
     max_num = await db.scalar(
         select(func.max(Patient.patient_number)).where(Patient.clinic_id == clinic_id)

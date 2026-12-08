@@ -189,12 +189,23 @@ async def get_ganancia_breakdown(
     return {"total_ganancia": total, "by_procedure": procs, "by_doctor": docs}
 
 
+async def _check_tx_refs(db: AsyncSession, clinic_id: uuid.UUID, data: dict) -> None:
+    """Paciente, doctor y tratamiento/procedimiento de la transacción deben ser de esta clínica."""
+    from app.core.tenancy import ensure_in_clinic
+    from app.models.user import User
+    await ensure_in_clinic(db, Patient, data.get("patient_id"), clinic_id, "Paciente")
+    await ensure_in_clinic(db, User, data.get("doctor_id"), clinic_id, "Doctor")
+    await ensure_in_clinic(db, CostTreatment, data.get("cost_treatment_id"), clinic_id, "Tratamiento")
+    await ensure_in_clinic(db, ProcedureCatalog, data.get("procedure_id"), clinic_id, "Procedimiento")
+
+
 async def create_transaction(
     db: AsyncSession,
     clinic_id: uuid.UUID,
     user_id: uuid.UUID,
     data: dict,
 ) -> FinanceTransaction:
+    await _check_tx_refs(db, clinic_id, data)
     # Si viene en USD, convertir
     currency = data.get("original_currency", "NIO")
     _raw_amount = data.get("original_amount")
@@ -513,6 +524,8 @@ async def update_transaction(
     )
     if not tx:
         raise NotFoundError("Transacción")
+
+    await _check_tx_refs(db, clinic_id, data)
 
     if "category" in data:
         tx.category = data["category"]

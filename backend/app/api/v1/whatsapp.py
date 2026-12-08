@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import logging
 from fastapi import APIRouter, Request, Query, HTTPException, BackgroundTasks
 from fastapi.responses import PlainTextResponse
@@ -33,6 +35,13 @@ async def _process_background(wa_id: str, text: str) -> None:
 
 @router.post("/whatsapp/webhook")
 async def receive_message(request: Request, background_tasks: BackgroundTasks):
+    if settings.whatsapp_app_secret:
+        raw = await request.body()
+        expected = "sha256=" + hmac.new(
+            settings.whatsapp_app_secret.encode(), raw, hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(expected, request.headers.get("X-Hub-Signature-256", "")):
+            raise HTTPException(status_code=403, detail="Firma inválida")
     try:
         payload = await request.json()
         entry = payload["entry"][0]
