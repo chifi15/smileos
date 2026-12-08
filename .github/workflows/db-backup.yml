@@ -1,0 +1,74 @@
+name: Respaldo diario de la base de datos
+
+on:
+  schedule:
+    - cron: "17 8 * * *"   # 08:17 UTC = 02:17 hora de Nicaragua
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      scratch:                       # base vacía y desechable donde se PRUEBA la restauración
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: scratch
+          POSTGRES_DB: restore_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      RESTORE_DATABASE_URL: postgresql://postgres:scratch@localhost:5432/restore_test
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Comprobar secretos
+        run: |
+          [ -n "$BACKUP_DATABASE_URL" ] || { echo "::error::Falta el secreto BACKUP_DATABASE_URL"; exit 1; }
+          [ -n "$BACKUP_PASSPHRASE" ]   || { echo "::error::Falta el secreto BACKUP_PASSPHRASE"; exit 1; }
+
+      - name: Instalar cliente de PostgreSQL 17 (igual a la versión de Supabase)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Respaldar (cifrado)
+        id: dump
+        run: echo "file=$(./scripts/backup_db.sh | tail -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Probar la restauración y comparar datos
+        run: ./scripts/verify_restore.sh "${{ steps.dump.outputs.file }}"
+
+      - name: Guardar respaldo cifrado (GitHub, 30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-bd-${{ github.run_id }}
+          path: backups/*.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Copiar a almacenamiento externo (opcional, si hay credenciales S3/R2)
+        if: ${{ env.BACKUP_S3_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+          AWS_DEFAULT_REGION: auto
+          S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          aws s3 cp backups/ "s3://$S3_BUCKET/db-backups/" --recursive --exclude "*" --include "*.dump.gpg" --endpoint-url "$S3_ENDPOINT"
+          # Conserva los últimos 60 días
+          cutoff="$(date -u -d '60 days ago' +%Y%m%d)"
+          aws s3 ls "s3://$S3_BUCKET/db-backups/" --endpoint-url "$S3_ENDPOINT" | awk '{print $4}' | while read -r f; do
+            d="$(echo "$f" | sed -E 's/^smileos-([0-9]{8}).*/\1/')"
+            if [[ "$d" =~ ^[0-9]{8}$ && "$d" < "$cutoff" ]]; then
+              aws s3 rm "s3://$S3_BUCKET/db-backups/$f" --endpoint-url "$S3_ENDPOINT"
+            fi
+          done
