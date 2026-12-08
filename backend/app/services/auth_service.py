@@ -76,6 +76,10 @@ async def register_clinic(
     db.add(user)
     await db.flush()
 
+    # Catálogo base de procedimientos para que la clínica empiece con algo útil
+    from app.services.onboarding_service import seed_default_procedures
+    await seed_default_procedures(db, clinic.id)
+
     return user
 
 REFRESH_TOKEN_COOKIE = "smileos_refresh"
