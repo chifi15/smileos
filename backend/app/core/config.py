@@ -67,11 +67,33 @@ class Settings(BaseSettings):
     # App Secret de Meta: si está definido, se exige la firma X-Hub-Signature-256 en el webhook.
     whatsapp_app_secret: str = ""
 
+    # PayPal Suscripciones (cobro automático de planes); vacío = desactivado
+    paypal_env: str = "sandbox"  # "sandbox" para pruebas, "live" para cobros reales
+    paypal_client_id: str = ""
+    paypal_client_secret: str = ""
+    paypal_webhook_id: str = ""
+    paypal_plan_pro: str = ""     # ID del plan de PayPal (P-...) que equivale al plan Pro
+    paypal_plan_clinic: str = ""  # ID del plan de PayPal (P-...) que equivale al plan Clinic
+
     # Monitoreo de errores (Sentry); vacío = desactivado
     sentry_dsn: str = ""
 
     # Google Gemini (bot WhatsApp — gratis)
     gemini_api_key: str = ""
+
+    @property
+    def paypal_enabled(self) -> bool:
+        return bool(self.paypal_client_id and self.paypal_client_secret and self.paypal_webhook_id)
+
+    @property
+    def paypal_api_base(self) -> str:
+        return "https://api-m.paypal.com" if self.paypal_env == "live" else "https://api-m.sandbox.paypal.com"
+
+    @property
+    def paypal_plan_map(self) -> dict[str, str]:
+        """ID de plan de PayPal -> plan de smileos."""
+        m = {self.paypal_plan_pro: "pro", self.paypal_plan_clinic: "clinic"}
+        return {k: v for k, v in m.items() if k}
 
     @property
     def cors_origins(self) -> list[str]:

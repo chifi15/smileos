@@ -98,6 +98,11 @@ export default function PrivacyPage() {
               datos de pacientes, cuerpos de peticiones, cookies ni correos.
             </li>
             <li>
+              <strong>PayPal:</strong> procesa el pago de los planes de pago. El pago se hace en la
+              página de PayPal: SmileOS nunca ve ni guarda el número de tu tarjeta, solo recibe de PayPal la
+              confirmación del pago y el identificador de la suscripción.
+            </li>
+            <li>
               <strong>Google Calendar:</strong> solo si la clínica lo conecta. Su uso está sujeto a la{" "}
               <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
                 Política de Privacidad de Google

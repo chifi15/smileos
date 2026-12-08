@@ -11,6 +11,7 @@ import { CSS } from "@dnd-kit/utilities";
 import toast from "react-hot-toast";
 import { useClinicSettings, useUpdateSettings, useWorkingHours, useUpdateWorkingHours, useUpdateBookingAppointmentTypes, useClinicHolidays, useAddHoliday, useDeleteHoliday, useDoctorsDaysOff, useAddUserDayOff, useDeleteUserDayOff, WorkingHour, ClinicHoliday, useClinicFeatures } from "@/hooks/useSettings";
 import { usePlanStatus } from "@/hooks/useBilling";
+import PayPalSubscribe from "@/components/PayPalSubscribe";
 import { useSyncCalendar, useCalendarStatus, useDisconnectGoogleOAuth, useGcalEventColors, GCAL_COLOR_NAMES } from "@/hooks/useCalendar";
 import apiClient, { getAccessToken } from "@/lib/api-client";
 import { useAllUsers, useCreateUser, useUpdateUser } from "@/hooks/useUsers";
@@ -567,8 +568,9 @@ function SettingsContent() {
 
               {/* Planes disponibles */}
               <PlanPreviewCards currentPlan={planStatus.plan} />
+              <PayPalSubscribe currentPlan={planStatus.plan} />
               <p className="text-xs text-slate-400 dark:text-gray-500">
-                Para cambiar de plan contacta a soporte: <a href="mailto:soporte@smileos.app" className="underline">soporte@smileos.app</a>
+                Para cambiar de plan o cancelar contacta a soporte: <a href="mailto:soporte@smileos.app" className="underline">soporte@smileos.app</a>
               </p>
             </>
           )}

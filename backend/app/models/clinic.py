@@ -2,6 +2,7 @@ import uuid
 from datetime import time, datetime, date as date_type
 from decimal import Decimal
 import sqlalchemy as sa
+from sqlalchemy import func
 from sqlalchemy import String, Boolean, Integer, SmallInteger, Time, Date, DateTime, ForeignKey, UniqueConstraint, Numeric, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -18,6 +19,7 @@ class Clinic(UUIDMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     plan: Mapped[str] = mapped_column(String(20), default="free", nullable=False, server_default="free")
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paypal_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
     # Relaciones
     settings: Mapped["ClinicSettings"] = relationship(back_populates="clinic", uselist=False)
@@ -142,3 +144,14 @@ class ClinicPayment(UUIDMixin, TimestampMixin, Base):
     note: Mapped[str | None] = mapped_column(Text)
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PayPalEvent(Base):
+    """Avisos de PayPal ya procesados (evita aplicar dos veces el mismo pago)."""
+    __tablename__ = "paypal_events"
+
+    event_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    processed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

@@ -114,7 +114,7 @@ export default function TermsPage() {
         <Section title="8. Planes, pagos y vencimiento">
           <ul className="list-disc pl-5 space-y-1">
             <li>SmileOS ofrece un plan gratuito y planes de pago con funciones adicionales. Los precios y funciones vigentes se muestran en el sitio.</li>
-            <li>Los planes de pago se contratan por periodos prepagados. El pago se registra manualmente por el operador al confirmarse.</li>
+            <li>Los planes de pago se contratan por suscripción mensual a través de PayPal, que cobra automáticamente cada mes hasta que canceles. Puedes cancelar en cualquier momento desde tu cuenta de PayPal; conservas el plan hasta el final del periodo ya pagado. También podemos activar un plan manualmente cuando el pago se acuerde por otro medio.</li>
             <li>Al vencer el periodo pagado, las funciones del plan de pago pueden limitarse. Los datos de la clínica no se eliminan por el vencimiento.</li>
             <li>Los pagos ya realizados no son reembolsables salvo error de cobro o lo que disponga la ley.</li>
             <li>Podemos cambiar precios o funciones con aviso previo de 15 días; el cambio aplica desde la siguiente renovación.</li>
