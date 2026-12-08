@@ -96,3 +96,15 @@ def test_extra_words_without_separator():
 def test_extra_words_do_not_create_false_match():
     a = pat("Juan", "Pérez")
     assert match_event("limpieza dental control", None, "limpieza dental control", [a]).patient_id is None
+
+
+def test_connector_words_do_not_match_patient():
+    a = pat("Petronila de la Cruz", "Gonzáles Alemán")
+    for title in ["Hora de Gracia de la Santísima Virgen María", "de la", "misa de la virgen"]:
+        assert match_event(title, None, title, [a]).patient_id is None, title
+
+
+def test_name_with_particles_still_matches():
+    a = pat("Petronila de la Cruz", "Gonzáles Alemán")
+    for title in ["Petronila de la Cruz", "petronila gonzales", "Petronila Gonzáles Alemán"]:
+        assert match_event(title, None, title, [a]).patient_id == a.id, title

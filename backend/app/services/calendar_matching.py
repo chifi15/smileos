@@ -69,6 +69,15 @@ def _attr(p: Any, name: str):
 _FILLER = {"dr", "dra", "doc", "sr", "sra", "srta", "lic", "cita", "paciente", "pcte", "px"}
 
 
+# Palabras de enlace de los nombres ("María de los Ángeles", "Petronila de la Cruz"): no identifican
+# a nadie por sí solas, así que no cuentan para decidir si un evento es de un paciente.
+_PARTICLES = {"de", "del", "la", "las", "los", "el", "y", "e"}
+
+
+def _meaningful(tokens: list[str]) -> int:
+    return sum(1 for t in tokens if t not in _PARTICLES)
+
+
 def _clean_tokens(text: str) -> list[str]:
     """Palabras del texto sin tildes/mayúsculas, sin tratamientos (Dr., Sra.), horas ni números sueltos."""
     return [t for t in normalize(text).split() if t not in _FILLER and not t.isdigit()]
@@ -76,7 +85,7 @@ def _clean_tokens(text: str) -> list[str]:
 
 def _score_tokens(ev: list[str], patient: Any) -> float:
     """Similitud 0..1 entre una lista de palabras del evento y el nombre del paciente."""
-    if len(ev) < 2:
+    if len(ev) < 2 or _meaningful(ev) < 2:
         return 0.0
     full = normalize(f"{_attr(patient, 'first_name')} {_attr(patient, 'last_name')}")
     ptoks = full.split()
@@ -114,7 +123,7 @@ def name_score(event_name: str, patient: Any) -> float:
     ("juan perez limpieza", "dra maria lopez 3pm") prueba también tramos de 2 a 4 palabras.
     Un nombre de una sola palabra no se vincula (demasiado ambiguo)."""
     toks = _clean_tokens(event_name)
-    if len(toks) < 2:
+    if len(toks) < 2 or _meaningful(toks) < 2:
         return 0.0
     best = _score_tokens(toks, patient)
     n = len(toks)
