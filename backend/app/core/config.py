@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # App Secret de Meta: si está definido, se exige la firma X-Hub-Signature-256 en el webhook.
     whatsapp_app_secret: str = ""
 
+    # Monitoreo de errores (Sentry); vacío = desactivado
+    sentry_dsn: str = ""
+
     # Google Gemini (bot WhatsApp — gratis)
     gemini_api_key: str = ""
 

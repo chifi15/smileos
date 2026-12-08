@@ -14,6 +14,9 @@ from app.core.rate_limit import limiter
 
 settings = get_settings()
 
+from app.core.monitoring import init_monitoring, capture_exception  # noqa: E402
+init_monitoring()
+
 
 async def _assign_missing_patient_numbers() -> None:
     async with engine.begin() as conn:
@@ -118,11 +121,16 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 async def unhandled_exception_handler(request: Request, exc: Exception):
     import logging
     logging.getLogger("smileos").error("Unhandled exception: %s", exc, exc_info=True)
+    capture_exception(exc)
+    # En producción no se muestra el detalle del error al visitante (puede revelar datos internos)
+    detail = "Ocurrió un error inesperado. Ya fue registrado; intenta de nuevo en un momento."
+    if not settings.is_production:
+        detail = f"Error interno: {exc}"
     return JSONResponse(
         status_code=500,
         content={
             "success": False,
-            "error": {"code": "INTERNAL_ERROR", "message": f"Error interno: {exc}"},
+            "error": {"code": "INTERNAL_ERROR", "message": detail},
         },
         headers=_cors_headers(request),
     )

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Toaster } from "react-hot-toast";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/providers/AuthProvider";
+import SentryInit from "@/components/SentryInit";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -24,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem={true}>
       <QueryClientProvider client={queryClient}>
+        <SentryInit />
         <AuthProvider>
           {children}
         </AuthProvider>
