@@ -41,7 +41,12 @@ jobs:
 
       - name: Respaldar (cifrado)
         id: dump
-        run: echo "file=$(./scripts/backup_db.sh | tail -1)" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          ./scripts/backup_db.sh | tee backup_out.txt
+          file="$(tail -1 backup_out.txt)"
+          [ -s "$file" ] || { echo "::error::El respaldo no generó el archivo: $file"; exit 1; }
+          echo "file=$file" >> "$GITHUB_OUTPUT"
 
       - name: Probar la restauración y comparar datos
         run: ./scripts/verify_restore.sh "${{ steps.dump.outputs.file }}"
