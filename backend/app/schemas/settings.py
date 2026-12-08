@@ -1,6 +1,22 @@
 from datetime import date, time
 from typing import Literal
+from urllib.parse import urlparse
 from pydantic import BaseModel, field_validator, EmailStr
+
+
+def is_valid_ical_url(url: str) -> bool:
+    """Solo se aceptan enlaces secretos .ics de Google Calendar (evita que el servidor
+    descargue direcciones arbitrarias o internas)."""
+    try:
+        u = urlparse(url)
+    except ValueError:
+        return False
+    return (
+        u.scheme == "https"
+        and u.hostname == "calendar.google.com"
+        and u.path.startswith("/calendar/ical/")
+        and u.path.endswith(".ics")
+    )
 
 
 class ClinicSettingsUpdate(BaseModel):
@@ -19,7 +35,17 @@ class ClinicSettingsUpdate(BaseModel):
     currency_code: str | None = None
     currency_symbol: str | None = None
     usd_exchange_rate: float | None = None
-    ical_url: str | None = None
+    ical_url: str | None = None  # "" = desconectar
+
+    @field_validator("ical_url")
+    @classmethod
+    def valid_ical_url(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if v and not is_valid_ical_url(v):
+            raise ValueError("Debe ser la dirección secreta en formato iCal de Google Calendar (termina en .ics).")
+        return v
 
 
 class WorkingHoursEntry(BaseModel):

@@ -163,6 +163,8 @@ async def update_settings(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     data = body.model_dump(exclude_none=True)
+    if data.get("ical_url") == "":
+        data["ical_url"] = None  # desconectar el calendario por enlace
     settings = await settings_service.update_clinic_settings(db, user.clinic_id, data)
     await audit_service.log(
         db, clinic_id=user.clinic_id, user_id=user.id,

@@ -469,10 +469,13 @@ async def sync_calendar(db: AsyncSession, clinic_id: uuid.UUID, quick: bool = Fa
 
     if not settings.ical_url:
         return {"error": "No hay URL de iCal configurada."}
+    from app.schemas.settings import is_valid_ical_url
+    if not is_valid_ical_url(settings.ical_url):
+        return {"error": "La dirección iCal no es válida: debe ser la dirección secreta de Google Calendar."}
 
     # Fetch iCal
     try:
-        async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client:
             resp = await client.get(settings.ical_url)
             resp.raise_for_status()
             raw = resp.text

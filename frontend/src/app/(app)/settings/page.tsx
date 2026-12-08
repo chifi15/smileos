@@ -453,6 +453,8 @@ function SettingsContent() {
   const disconnectOAuth = useDisconnectGoogleOAuth();
   const { data: calendarStatus, refetch: refetchStatus } = useCalendarStatus();
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [icalInput, setIcalInput] = useState("");
+  const [icalEditing, setIcalEditing] = useState(false);
   const searchParams = useSearchParams();
 
   useEffect(() => {
@@ -671,8 +673,87 @@ function SettingsContent() {
         </div>
         <div className="p-6 space-y-5">
           <p className="text-sm text-slate-500 dark:text-gray-400">
-            Conecta tu Google Calendar para sincronizar citas en ambas direcciones: las citas que crees en SmileOS aparecerán en Google Calendar, y las que tienes en Google Calendar se mostrarán en la agenda de SmileOS con sus colores.
+            Conecta tu Google Calendar para ver en la agenda de SmileOS las citas que ya tienes allí y usarlas en los recordatorios de WhatsApp. Es opcional: SmileOS funciona completo sin esto.
           </p>
+
+          {/* Enlace secreto (iCal): no requiere permisos de Google */}
+          <div className="rounded-xl border border-slate-200 dark:border-gray-700 p-4 space-y-3">
+            <div>
+              <p className="text-sm font-medium text-slate-700 dark:text-gray-300">
+                Conexión por enlace secreto (recomendada)
+              </p>
+              <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">
+                Solo lectura: SmileOS ve tus citas de Google Calendar, sin darle acceso a tu cuenta de Google. Funciona con cualquier cuenta.
+              </p>
+            </div>
+            {settings?.ical_url && !icalEditing ? (
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 font-medium">
+                  Enlace conectado
+                </span>
+                <Button type="button" size="sm" onClick={() => syncCalendar.mutate()} loading={syncCalendar.isPending}>
+                  <RefreshCw size={14} />
+                  Sincronizar ahora
+                </Button>
+                <Button type="button" variant="secondary" size="sm" onClick={() => { setIcalInput(""); setIcalEditing(true); }}>
+                  Cambiar enlace
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={updateSettings.isPending}
+                  onClick={() => {
+                    if (window.confirm("¿Desconectar el enlace de Google Calendar?")) updateSettings.mutate({ ical_url: "" }, { onSuccess: () => refetchStatus() });
+                  }}
+                >
+                  <Unplug size={13} />
+                  Desconectar
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <input
+                  type="url"
+                  value={icalInput}
+                  onChange={(e) => setIcalInput(e.target.value)}
+                  placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+                  className="w-full rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-slate-800 dark:text-white"
+                />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!icalInput.trim()}
+                    loading={updateSettings.isPending}
+                    onClick={() =>
+                      updateSettings.mutate(
+                        { ical_url: icalInput.trim() },
+                        { onSuccess: () => { setIcalEditing(false); setIcalInput(""); refetchStatus(); syncCalendar.mutate(); } },
+                      )
+                    }
+                  >
+                    Guardar y sincronizar
+                  </Button>
+                  {icalEditing && (
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setIcalEditing(false)}>
+                      Cancelar
+                    </Button>
+                  )}
+                </div>
+                <details className="text-xs text-slate-500 dark:text-gray-400">
+                  <summary className="cursor-pointer text-blue-600 dark:text-blue-400">¿Dónde consigo este enlace?</summary>
+                  <ol className="list-decimal ml-5 mt-2 space-y-1">
+                    <li>Abre Google Calendar en una computadora.</li>
+                    <li>En la lista de la izquierda, junto a tu calendario, pulsa los tres puntos → <b>Configuración y uso compartido</b>.</li>
+                    <li>Baja hasta <b>Integrar el calendario</b>.</li>
+                    <li>Copia la <b>Dirección secreta en formato iCal</b> y pégala aquí.</li>
+                  </ol>
+                  <p className="mt-2">Quien tenga ese enlace puede ver tus citas: no lo compartas. Si se filtra, en esa misma pantalla puedes restablecerlo.</p>
+                </details>
+              </div>
+            )}
+          </div>
 
           {/* OAuth section */}
           {calendarStatus?.oauth_available !== false && (
@@ -680,10 +761,10 @@ function SettingsContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-slate-700 dark:text-gray-300">
-                    Sincronización bidireccional (recomendado)
+                    Conexión con tu cuenta de Google (opcional, avanzada)
                   </p>
                   <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">
-                    SmileOS crea citas en Google Calendar y lee los colores de cada evento.
+                    SmileOS crea citas en Google Calendar y lee los colores de cada evento. Por ahora Google solo permite conectarla a cuentas autorizadas; si ves un aviso de acceso bloqueado, usa el enlace secreto de arriba.
                   </p>
                 </div>
                 {calendarStatus?.oauth_connected ? (
