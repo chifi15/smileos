@@ -21,7 +21,7 @@ export interface OnboardingStatus {
 export function useOnboarding() {
   return useQuery<OnboardingStatus>({
     queryKey: ["onboarding"],
-    queryFn: async () => (await apiClient.get<{ data: OnboardingStatus }>("/api/v1/onboarding")).data.data,
+    queryFn: async () => (await apiClient.get("/onboarding")).data,
     staleTime: 60_000,
   });
 }
