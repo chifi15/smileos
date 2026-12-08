@@ -92,7 +92,7 @@ export default function PayPalSubscribe({ plan, currentPlan }: { plan: "pro" | "
       {loadError ? (
         <p className="text-xs text-red-600">No se pudo cargar PayPal. Revisa tu conexión y recarga la página.</p>
       ) : (
-        <div ref={box} />
+        <div ref={box} style={{ colorScheme: "light" }} />
       )}
     </div>
   );
