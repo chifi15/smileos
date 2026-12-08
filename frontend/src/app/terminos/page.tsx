@@ -12,7 +12,7 @@ export default function TermsPage() {
         <Link href="/" className="text-sm text-blue-600 hover:underline">← Volver</Link>
 
         <h1 className="mt-8 text-3xl font-bold">Condiciones del Servicio</h1>
-        <p className="mt-2 text-sm text-slate-500">Última actualización: 1 de septiembre de 2026</p>
+        <p className="mt-2 text-sm text-slate-500">Última actualización: 8 de diciembre de 2026</p>
 
         <Section title="1. Aceptación de los términos">
           <p>
@@ -30,7 +30,7 @@ export default function TermsPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1 mt-2">
             <li>Gestión de pacientes, citas y expedientes clínicos.</li>
-            <li>Sincronización con Google Calendar.</li>
+            <li>Conexión opcional con Google Calendar (por enlace secreto de solo lectura o con la cuenta de Google).</li>
             <li>Asistente por WhatsApp para atención de pacientes.</li>
             <li>Módulos de finanzas, inventario y reportes.</li>
             <li>Programa de fidelidad Smile Rewards.</li>
@@ -91,15 +91,49 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="7. Disponibilidad del servicio">
+        <Section title="7. Responsabilidad de la clínica y uso clínico">
+          <ul className="list-disc pl-5 space-y-1">
+            <li>
+              SmileOS es una herramienta administrativa y de apoyo. No presta atención médica ni
+              reemplaza el criterio profesional: las decisiones clínicas son responsabilidad exclusiva
+              del profesional tratante.
+            </li>
+            <li>
+              La clínica es responsable de la exactitud de los datos que ingresa, de informar a sus
+              pacientes sobre el uso de sus datos, de obtener los consentimientos necesarios (incluidos
+              los de datos de salud y comunicaciones por WhatsApp) y de conservar los expedientes que
+              la ley le exija.
+            </li>
+            <li>
+              Los recordatorios por WhatsApp los envía el personal de la clínica desde su propio
+              WhatsApp; la clínica responde por su contenido y por contar con permiso del paciente.
+            </li>
+          </ul>
+        </Section>
+
+        <Section title="8. Planes, pagos y vencimiento">
+          <ul className="list-disc pl-5 space-y-1">
+            <li>SmileOS ofrece un plan gratuito y planes de pago con funciones adicionales. Los precios y funciones vigentes se muestran en el sitio.</li>
+            <li>Los planes de pago se contratan por periodos prepagados. El pago se registra manualmente por el operador al confirmarse.</li>
+            <li>Al vencer el periodo pagado, las funciones del plan de pago pueden limitarse. Los datos de la clínica no se eliminan por el vencimiento.</li>
+            <li>Los pagos ya realizados no son reembolsables salvo error de cobro o lo que disponga la ley.</li>
+            <li>Podemos cambiar precios o funciones con aviso previo de 15 días; el cambio aplica desde la siguiente renovación.</li>
+          </ul>
+        </Section>
+
+        <Section title="9. Disponibilidad y respaldos">
           <p>
-            Nos esforzamos por mantener el servicio disponible de forma continua, pero no garantizamos
-            disponibilidad ininterrumpida. Realizamos mantenimientos programados con previo aviso.
-            No somos responsables por pérdidas derivadas de interrupciones del servicio.
+            Nos esforzamos por mantener el servicio disponible, pero no garantizamos disponibilidad
+            ininterrumpida; puede haber mantenimientos y demoras, en especial en el plan gratuito. Hacemos
+            copias de seguridad cifradas diarias de la base de datos, que conservamos hasta 60 días, y
+            probamos periódicamente que puedan restaurarse. Ante una pérdida, podemos recuperar los datos
+            hasta el último respaldo, por lo que podrían perderse los cambios de hasta un día. Se
+            recomienda a cada clínica exportar sus datos periódicamente. No somos responsables por
+            pérdidas derivadas de interrupciones del servicio.
           </p>
         </Section>
 
-        <Section title="8. Limitación de responsabilidad">
+        <Section title="10. Limitación de responsabilidad">
           <p>
             SmileOS no será responsable por daños indirectos, incidentales o consecuentes derivados
             del uso del servicio. La responsabilidad total no excederá el monto pagado por el servicio
@@ -107,14 +141,14 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="9. Terminación">
+        <Section title="11. Terminación">
           <p>
             Cualquiera de las partes puede terminar el servicio en cualquier momento. Ante terminación,
             la clínica puede solicitar la exportación de sus datos antes de la eliminación definitiva.
           </p>
         </Section>
 
-        <Section title="10. Cambios a las condiciones">
+        <Section title="12. Cambios a las condiciones">
           <p>
             Podemos actualizar estas condiciones con notificación previa de 15 días por correo
             electrónico. El uso continuado del servicio tras la notificación implica aceptación
@@ -122,7 +156,7 @@ export default function TermsPage() {
           </p>
         </Section>
 
-        <Section title="11. Ley aplicable">
+        <Section title="13. Ley aplicable">
           <p>
             Estas condiciones se rigen por las leyes de la República de Nicaragua. Cualquier disputa
             se resolverá mediante arbitraje o en los tribunales competentes de Managua, Nicaragua.
