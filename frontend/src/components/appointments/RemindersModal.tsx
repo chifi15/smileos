@@ -17,16 +17,19 @@ const TEMPLATE_KEY = "smileos:reminder-template";
 const ELDER_AGE = 60; // desde esta edad: don / doña
 const ADULT_AGE = 18; // desde esta edad: Sr. / Sra.
 
-/** Trato según sexo y edad: don/doña (60+), Sr./Sra. (18-59). Menores o datos faltantes: sin trato. */
+/** Trato según sexo y edad: don/doña (60+), Sr./Sra. (18-59). Sin fecha de nacimiento: Sr./Sra.
+ *  Menores de 18 o sin sexo registrado (M/F): sin trato. */
 function treatment(gender?: string | null, birth?: string | null): string {
-  if (!birth || (gender !== "M" && gender !== "F")) return "";
-  const age = differenceInYears(new Date(), parseISO(birth));
-  if (!Number.isFinite(age) || age < ADULT_AGE) return "";
-  if (age >= ELDER_AGE) return gender === "F" ? "doña" : "don";
+  if (gender !== "M" && gender !== "F") return "";
+  if (birth) {
+    const age = differenceInYears(new Date(), parseISO(birth));
+    if (Number.isFinite(age)) {
+      if (age < ADULT_AGE) return "";
+      if (age >= ELDER_AGE) return gender === "F" ? "doña" : "don";
+    }
+  }
   return gender === "F" ? "Sra." : "Sr.";
 }
-const SENT_KEY = "smileos:reminders-sent";
-const DEFAULT_COUNTRY_CODE = "505"; // Nicaragua: números de 8 dígitos se completan con este prefijo
 
 function readLS(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
