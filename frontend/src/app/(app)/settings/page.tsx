@@ -115,8 +115,10 @@ const PLAN_DETAILS = [
   },
 ];
 
-function PlanPreviewCards({ currentPlan }: { currentPlan: string }) {
-  const [previewPlan, setPreviewPlan] = useState<string>(currentPlan);
+function PlanPreviewCards({
+  currentPlan, previewPlan, onPreview,
+}: { currentPlan: string; previewPlan: string; onPreview: (plan: string) => void }) {
+  const setPreviewPlan = onPreview;
   const preview = PLAN_DETAILS.find(p => p.key === previewPlan)!;
 
   return (
@@ -445,9 +447,18 @@ function UserRow({ user }: { user: ClinicUser }) {
 }
 
 function SettingsContent() {
+  const [previewPlan, setPreviewPlan] = useState<string>("free");
   const { data: settings, isLoading: loadingSettings } = useClinicSettings();
   const { data: users = [], isLoading: loadingUsers } = useAllUsers();
   const { data: planStatus } = usePlanStatus();
+  // Al abrir, el plan mostrado es el actual; después sigue lo que elija la persona.
+  const planInicial = useRef(false);
+  useEffect(() => {
+    if (planStatus && !planInicial.current) {
+      planInicial.current = true;
+      setPreviewPlan(planStatus.plan);
+    }
+  }, [planStatus]);
   const updateSettings = useUpdateSettings();
   const syncCalendar = useSyncCalendar(true);   // quick
   const syncCalendarFull = useSyncCalendar(false); // completo
@@ -567,8 +578,10 @@ function SettingsContent() {
               </div>
 
               {/* Planes disponibles */}
-              <PlanPreviewCards currentPlan={planStatus.plan} />
-              <PayPalSubscribe currentPlan={planStatus.plan} />
+              <PlanPreviewCards currentPlan={planStatus.plan} previewPlan={previewPlan} onPreview={setPreviewPlan} />
+              {(previewPlan === "pro" || previewPlan === "clinic") && (
+                <PayPalSubscribe plan={previewPlan} currentPlan={planStatus.plan} />
+              )}
               <p className="text-xs text-slate-400 dark:text-gray-500">
                 Para cambiar de plan o cancelar contacta a soporte: <a href="mailto:soporte@smileos.app" className="underline">soporte@smileos.app</a>
               </p>

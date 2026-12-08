@@ -32,14 +32,14 @@ function loadSdk(clientId: string): Promise<any> {
   });
 }
 
-export default function PayPalSubscribe({ currentPlan }: { currentPlan: string }) {
+export default function PayPalSubscribe({ plan, currentPlan }: { plan: "pro" | "clinic"; currentPlan: string }) {
   const qc = useQueryClient();
   const { data: cfg } = useQuery({
     queryKey: ["paypal-config"],
     queryFn: async () => (await apiClient.get<{ data: PayPalConfig }>("/api/v1/billing/paypal/config")).data.data,
     staleTime: 10 * 60 * 1000,
   });
-  const [choice, setChoice] = useState<"pro" | "clinic">("pro");
+  const choice = plan;
   const [loadError, setLoadError] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -81,28 +81,14 @@ export default function PayPalSubscribe({ currentPlan }: { currentPlan: string }
 
   return (
     <div className="space-y-3 rounded-xl border border-slate-100 dark:border-gray-700 p-4">
-      <p className="text-sm font-semibold text-slate-800 dark:text-white">Suscríbete con PayPal</p>
+      <p className="text-sm font-semibold text-slate-800 dark:text-white">
+        Suscríbete al plan {PRICES[choice].name} · ${PRICES[choice].usd}/mes
+        {currentPlan === choice && <span className="ml-2 text-xs font-medium text-blue-600 dark:text-blue-400">(es tu plan actual)</span>}
+      </p>
       <p className="text-xs text-slate-500 dark:text-gray-400">
         Se cobra cada mes de forma automática y puedes cancelar cuando quieras desde tu cuenta de PayPal.
         {cfg.env === "sandbox" && " (Modo de prueba: no se hace ningún cobro real.)"}
       </p>
-      <div className="grid grid-cols-2 gap-2">
-        {(Object.keys(PRICES) as Array<"pro" | "clinic">).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setChoice(k)}
-            className={`rounded-lg border px-3 py-2 text-left text-sm transition-all ${
-              choice === k ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500 dark:bg-blue-900/20" : "border-slate-200 dark:border-gray-600"
-            }`}
-          >
-            <span className="font-semibold text-slate-800 dark:text-white">{PRICES[k].name}</span>
-            <span className="block text-xs text-slate-500 dark:text-gray-400">
-              ${PRICES[k].usd}/mes{currentPlan === k ? " · plan actual" : ""}
-            </span>
-          </button>
-        ))}
-      </div>
       {loadError ? (
         <p className="text-xs text-red-600">No se pudo cargar PayPal. Revisa tu conexión y recarga la página.</p>
       ) : (
