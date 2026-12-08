@@ -13,6 +13,7 @@ import {
   Gift,
 } from "lucide-react";
 import AuthRedirect from "@/components/landing/AuthRedirect";
+import ThemeToggle from "@/components/landing/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "SmileOS — Software para clínicas dentales",
@@ -92,22 +93,22 @@ function PrimaryButton({ href, children }: { href: string; children: React.React
 /* Ilustración estilizada de la agenda (no es una captura real). */
 function AgendaMock() {
   const rows = [
-    { t: "9:00", n: "María López", p: "Profilaxis", c: "bg-blue-100 text-blue-800 border-blue-300" },
-    { t: "10:00", n: "Carlos Ruiz", p: "Endodoncia", c: "bg-violet-100 text-violet-800 border-violet-300" },
-    { t: "11:30", n: "Ana Martínez", p: "Resina", c: "bg-emerald-100 text-emerald-800 border-emerald-300" },
-    { t: "14:00", n: "José Pérez", p: "Control", c: "bg-amber-100 text-amber-800 border-amber-300" },
+    { t: "9:00", n: "María López", p: "Profilaxis", c: "bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/40 dark:text-blue-200 dark:border-blue-700" },
+    { t: "10:00", n: "Carlos Ruiz", p: "Endodoncia", c: "bg-violet-100 text-violet-800 border-violet-300 dark:bg-violet-900/40 dark:text-violet-200 dark:border-violet-700" },
+    { t: "11:30", n: "Ana Martínez", p: "Resina", c: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-200 dark:border-emerald-700" },
+    { t: "14:00", n: "José Pérez", p: "Control", c: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:border-amber-700" },
   ];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
+    <div className="rounded-2xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 shadow-xl">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm font-semibold text-slate-800">Agenda de hoy</p>
-        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">4 citas</span>
+        <p className="text-sm font-semibold text-slate-800 dark:text-gray-100">Agenda de hoy</p>
+        <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">4 citas</span>
       </div>
       <div className="space-y-2">
         {rows.map((r) => (
           <div key={r.t} className="flex items-center gap-3">
-            <span className="w-11 text-xs text-slate-400">{r.t}</span>
-            <div className={`flex-1 rounded-lg border px-3 py-2 text-xs ${r.c}`}>
+            <span className="w-11 text-xs text-slate-400 dark:text-gray-500">{r.t}</span>
+            <div className={`flex-1 rounded-lg border px-3 py-2 text-xs${r.c}`}>
               <span className="font-semibold">{r.n}</span> · {r.p}
             </div>
           </div>
@@ -121,17 +122,17 @@ function OdontogramMock() {
   const teeth = Array.from({ length: 16 }, (_, i) => i);
   const marked: Record<number, string> = { 2: "bg-red-400", 5: "bg-blue-400", 9: "bg-emerald-400", 13: "bg-red-400" };
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
-      <p className="mb-3 text-sm font-semibold text-slate-800">Odontograma</p>
+    <div className="rounded-2xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 shadow-xl">
+      <p className="mb-3 text-sm font-semibold text-slate-800 dark:text-gray-100">Odontograma</p>
       <div className="grid grid-cols-8 gap-2">
         {teeth.map((i) => (
           <div key={i} className="flex flex-col items-center gap-1">
-            <div className={`h-7 w-6 rounded-md border border-slate-300 ${marked[i] ?? "bg-slate-50"}`} />
-            <span className="text-[9px] text-slate-400">{i < 8 ? 18 - i : 21 + (i - 8)}</span>
+            <div className={`h-7 w-6 rounded-md border border-slate-300 dark:border-gray-500${marked[i] ?? "bg-slate-50"}`} />
+            <span className="text-[9px] text-slate-400 dark:text-gray-500">{i < 8 ? 18 - i : 21 + (i - 8)}</span>
           </div>
         ))}
       </div>
-      <div className="mt-3 flex gap-3 text-[10px] text-slate-500">
+      <div className="mt-3 flex gap-3 text-[10px] text-slate-500 dark:text-gray-400">
         <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-red-400" />Caries</span>
         <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-blue-400" />Restauración</span>
         <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />Sano tratado</span>
@@ -143,17 +144,17 @@ function OdontogramMock() {
 function FinanceMock() {
   const bars = [40, 62, 48, 75, 58, 88];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
-      <p className="mb-1 text-sm font-semibold text-slate-800">Finanzas del mes</p>
+    <div className="rounded-2xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 shadow-xl">
+      <p className="mb-1 text-sm font-semibold text-slate-800 dark:text-gray-100">Finanzas del mes</p>
       <div className="mb-3 grid grid-cols-3 gap-2 text-center">
         {[
           ["Ingresos", "text-emerald-600"],
           ["Egresos", "text-red-500"],
           ["Utilidad", "text-blue-600"],
         ].map(([l, c]) => (
-          <div key={l} className="rounded-lg bg-slate-50 py-2">
-            <p className="text-[10px] text-slate-400">{l}</p>
-            <p className={`text-sm font-bold ${c}`}>— — —</p>
+          <div key={l} className="rounded-lg bg-slate-50 dark:bg-gray-800/60 py-2">
+            <p className="text-[10px] text-slate-400 dark:text-gray-500">{l}</p>
+            <p className={`text-sm font-bold${c}`}>— — —</p>
           </div>
         ))}
       </div>
@@ -168,19 +169,20 @@ function FinanceMock() {
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-white text-slate-800">
+    <div className="min-h-screen bg-white text-slate-800 dark:bg-gray-900 dark:text-gray-100">
       <AuthRedirect />
 
       {/* Nav */}
-      <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-100 dark:border-gray-700 bg-white/90 dark:bg-gray-900/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-          <span className="text-xl font-bold tracking-tight text-[#1e3a5f]">
+          <span className="text-xl font-bold tracking-tight text-[#1e3a5f] dark:text-white">
             Smile<span className="text-blue-500">OS</span>
           </span>
           <nav className="flex items-center gap-5 text-sm">
-            <a href="#funciones" className="hidden text-slate-600 hover:text-blue-600 sm:block">Funciones</a>
-            <a href="#precios" className="hidden text-slate-600 hover:text-blue-600 sm:block">Precios</a>
-            <Link href="/login" className="text-slate-600 hover:text-blue-600">Iniciar sesión</Link>
+            <a href="#funciones" className="hidden text-slate-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 sm:block">Funciones</a>
+            <a href="#precios" className="hidden text-slate-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 sm:block">Precios</a>
+            <ThemeToggle />
+            <Link href="/login" className="text-slate-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400">Iniciar sesión</Link>
             <Link href="/register" className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">
               Probar gratis
             </Link>
@@ -189,26 +191,26 @@ export default function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="bg-gradient-to-b from-blue-50 to-white">
+      <section className="bg-gradient-to-b from-blue-50 dark:from-gray-800 to-white dark:to-gray-900">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-2 lg:py-24">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 dark:bg-blue-900/40 px-3 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300">
               <Smile size={14} /> Hecho por un dentista, para dentistas
             </span>
-            <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-[#1e3a5f] sm:text-5xl">
+            <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-tight text-[#1e3a5f] dark:text-white sm:text-5xl">
               Maneja tu clínica dental sin hojas de cálculo ni libretas
             </h1>
-            <p className="mt-5 text-lg text-slate-600">
+            <p className="mt-5 text-lg text-slate-600 dark:text-gray-300">
               Agenda, expedientes, odontograma, costos y finanzas en un solo lugar. Sabe cuánto cuesta cada
               tratamiento, cuánto ganas de verdad y quién viene mañana.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <PrimaryButton href="/register">Probar gratis</PrimaryButton>
-              <a href="#funciones" className="text-sm font-semibold text-blue-700 hover:underline">
+              <a href="#funciones" className="text-sm font-semibold text-blue-700 dark:text-blue-300 hover:underline">
                 Ver qué incluye →
               </a>
             </div>
-            <p className="mt-4 text-sm text-slate-500">Sin tarjeta de crédito. Hasta 30 pacientes gratis.</p>
+            <p className="mt-4 text-sm text-slate-500 dark:text-gray-400">Sin tarjeta de crédito. Hasta 30 pacientes gratis.</p>
           </div>
           <div className="relative">
             <AgendaMock />
@@ -221,34 +223,34 @@ export default function LandingPage() {
 
       {/* Funciones */}
       <section id="funciones" className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-center text-3xl font-bold text-[#1e3a5f]">Todo lo que tu clínica necesita</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600">
+        <h2 className="text-center text-3xl font-bold text-[#1e3a5f] dark:text-white">Todo lo que tu clínica necesita</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-center text-slate-600 dark:text-gray-300">
           Desde el primer paciente del día hasta el cierre del mes.
         </p>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="mb-3 inline-flex rounded-xl bg-blue-50 p-2.5 text-blue-600">
+            <div key={title} className="rounded-2xl border border-slate-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-sm">
+              <div className="mb-3 inline-flex rounded-xl bg-blue-50 dark:bg-blue-900/30 p-2.5 text-blue-600 dark:text-blue-400">
                 <Icon size={20} />
               </div>
-              <h3 className="font-semibold text-slate-800">{title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{text}</p>
+              <h3 className="font-semibold text-slate-800 dark:text-gray-100">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-gray-300">{text}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* Vista previa */}
-      <section className="bg-slate-50">
+      <section className="bg-slate-50 dark:bg-gray-800/60">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-20 lg:grid-cols-2">
           <div>
-            <h2 className="text-3xl font-bold text-[#1e3a5f]">Tus números, claros</h2>
-            <p className="mt-4 text-slate-600">
+            <h2 className="text-3xl font-bold text-[#1e3a5f] dark:text-white">Tus números, claros</h2>
+            <p className="mt-4 text-slate-600 dark:text-gray-300">
               En muchas clínicas nadie sabe con exactitud cuánto deja cada tratamiento. SmileOS junta materiales,
               honorarios por hora y costos fijos para que fijes precios con ganancia real, y te muestra el
               resultado del mes sin que tengas que armar nada a mano.
             </p>
-            <ul className="mt-6 space-y-2 text-sm text-slate-700">
+            <ul className="mt-6 space-y-2 text-sm text-slate-700 dark:text-gray-200">
               {[
                 "Precio ideal por procedimiento según tu margen",
                 "Descuentos que no se comen tu ganancia",
@@ -256,7 +258,7 @@ export default function LandingPage() {
                 "Egresos reales sin contarlos dos veces",
               ].map((t) => (
                 <li key={t} className="flex items-start gap-2">
-                  <Check size={16} className="mt-0.5 shrink-0 text-emerald-600" /> {t}
+                  <Check size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" /> {t}
                 </li>
               ))}
             </ul>
@@ -267,49 +269,49 @@ export default function LandingPage() {
 
       {/* Cómo empezar */}
       <section className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-center text-3xl font-bold text-[#1e3a5f]">Empieza en 3 pasos</h2>
+        <h2 className="text-center text-3xl font-bold text-[#1e3a5f] dark:text-white">Empieza en 3 pasos</h2>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {STEPS.map((s) => (
             <div key={s.n} className="text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-lg font-bold text-white">
                 {s.n}
               </div>
-              <h3 className="mt-4 font-semibold text-slate-800">{s.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">{s.text}</p>
+              <h3 className="mt-4 font-semibold text-slate-800 dark:text-gray-100">{s.title}</h3>
+              <p className="mt-1 text-sm text-slate-600 dark:text-gray-300">{s.text}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* Precios */}
-      <section id="precios" className="bg-slate-50">
+      <section id="precios" className="bg-slate-50 dark:bg-gray-800/60">
         <div className="mx-auto max-w-4xl px-6 py-20">
-          <h2 className="text-center text-3xl font-bold text-[#1e3a5f]">Precios simples</h2>
-          <p className="mx-auto mt-3 max-w-xl text-center text-slate-600">
+          <h2 className="text-center text-3xl font-bold text-[#1e3a5f] dark:text-white">Precios simples</h2>
+          <p className="mx-auto mt-3 max-w-xl text-center text-slate-600 dark:text-gray-300">
             Empieza gratis y pasa a Pro cuando tu clínica lo necesite.
           </p>
           <div className="mt-12 grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-white p-7">
-              <h3 className="text-lg font-bold text-slate-800">Gratis</h3>
-              <p className="mt-2 text-4xl font-extrabold text-[#1e3a5f]">$0</p>
-              <p className="text-sm text-slate-500">para siempre</p>
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-700">
+            <div className="rounded-2xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-7">
+              <h3 className="text-lg font-bold text-slate-800 dark:text-gray-100">Gratis</h3>
+              <p className="mt-2 text-4xl font-extrabold text-[#1e3a5f] dark:text-white">$0</p>
+              <p className="text-sm text-slate-500 dark:text-gray-400">para siempre</p>
+              <ul className="mt-6 space-y-2.5 text-sm text-slate-700 dark:text-gray-200">
                 {["Hasta 30 pacientes activos", "Agenda y expedientes", "Odontograma y planes de tratamiento", "Costos, finanzas e inventario"].map((t) => (
-                  <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" />{t}</li>
+                  <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />{t}</li>
                 ))}
               </ul>
-              <Link href="/register" className="mt-8 block rounded-xl border border-blue-600 py-3 text-center font-semibold text-blue-700 hover:bg-blue-50">
+              <Link href="/register" className="mt-8 block rounded-xl border border-blue-600 dark:border-blue-400 py-3 text-center font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-gray-700">
                 Empezar gratis
               </Link>
             </div>
-            <div className="relative rounded-2xl border-2 border-blue-600 bg-white p-7 shadow-lg">
+            <div className="relative rounded-2xl border-2 border-blue-600 dark:border-blue-400 bg-white dark:bg-gray-800 p-7 shadow-lg">
               <span className="absolute -top-3 left-7 rounded-full bg-blue-600 px-3 py-0.5 text-xs font-semibold text-white">Recomendado</span>
-              <h3 className="text-lg font-bold text-slate-800">Pro</h3>
-              <p className="mt-2 text-4xl font-extrabold text-[#1e3a5f]">$29<span className="text-base font-medium text-slate-500"> /mes</span></p>
-              <p className="text-sm text-slate-500">pacientes ilimitados</p>
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-700">
+              <h3 className="text-lg font-bold text-slate-800 dark:text-gray-100">Pro</h3>
+              <p className="mt-2 text-4xl font-extrabold text-[#1e3a5f] dark:text-white">$29<span className="text-base font-medium text-slate-500 dark:text-gray-400"> /mes</span></p>
+              <p className="text-sm text-slate-500 dark:text-gray-400">pacientes ilimitados</p>
+              <ul className="mt-6 space-y-2.5 text-sm text-slate-700 dark:text-gray-200">
                 {["Todo lo del plan Gratis", "Pacientes ilimitados", "Reserva de citas en línea", "Reportes y segmentación de pacientes", "Registro de actividad"].map((t) => (
-                  <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600" />{t}</li>
+                  <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />{t}</li>
                 ))}
               </ul>
               <Link href="/register" className="mt-8 block rounded-xl bg-blue-600 py-3 text-center font-semibold text-white hover:bg-blue-700">
@@ -317,9 +319,9 @@ export default function LandingPage() {
               </Link>
             </div>
           </div>
-          <p className="mt-8 text-center text-sm text-slate-500">
+          <p className="mt-8 text-center text-sm text-slate-500 dark:text-gray-400">
             ¿Varios doctores o sedes? Escríbenos a{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-blue-700 hover:underline">{CONTACT_EMAIL}</a>.
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-blue-700 dark:text-blue-300 hover:underline">{CONTACT_EMAIL}</a>.
           </p>
         </div>
       </section>
@@ -339,16 +341,16 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-100 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 py-6 text-sm text-slate-500 sm:flex-row">
+      <footer className="border-t border-slate-100 bg-white dark:border-gray-700 dark:bg-gray-900">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 py-6 text-sm text-slate-500 dark:text-gray-400 sm:flex-row">
           <span>© {new Date().getFullYear()} SmileOS</span>
           <div className="flex items-center gap-5">
-            <a href="https://instagram.com/drcristofhergamboa" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600">
+            <a href="https://instagram.com/drcristofhergamboa" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 dark:hover:text-blue-400">
               Instagram
             </a>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-blue-600">Contacto</a>
-            <Link href="/terminos" className="hover:text-blue-600">Términos</Link>
-            <Link href="/privacidad" className="hover:text-blue-600">Privacidad</Link>
+            <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-blue-600 dark:hover:text-blue-400">Contacto</a>
+            <Link href="/terminos" className="hover:text-blue-600 dark:hover:text-blue-400">Términos</Link>
+            <Link href="/privacidad" className="hover:text-blue-600 dark:hover:text-blue-400">Privacidad</Link>
           </div>
         </div>
       </footer>
