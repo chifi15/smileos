@@ -999,10 +999,10 @@ function TransactionModal({ type, year, month, exchangeRate, editTx, onClose }: 
 
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Descripción *</label>
-            <input type="text" value={form.description}
+            <textarea rows={2} value={form.description}
               onChange={(e) => set("description", e.target.value)}
               placeholder="Ej: Pago de tratamiento de ortodoncia"
-              className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">

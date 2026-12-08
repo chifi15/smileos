@@ -23,14 +23,14 @@ class Patient(UUIDMixin, TimestampMixin, Base):
     occupation: Mapped[str | None] = mapped_column(String(150))
 
     # Contacto
-    phone: Mapped[str | None] = mapped_column(String(20))
-    phone_secondary: Mapped[str | None] = mapped_column(String(20))
+    phone: Mapped[str | None] = mapped_column(String(100))
+    phone_secondary: Mapped[str | None] = mapped_column(String(100))
     email: Mapped[str | None] = mapped_column(String(255))
     address: Mapped[str | None] = mapped_column(String(500))
     city: Mapped[str | None] = mapped_column(String(100))
     country: Mapped[str | None] = mapped_column(String(100))
     emergency_contact_name: Mapped[str | None] = mapped_column(String(200))
-    emergency_contact_phone: Mapped[str | None] = mapped_column(String(20))
+    emergency_contact_phone: Mapped[str | None] = mapped_column(String(100))
 
     # Historia médica
     blood_type: Mapped[str | None] = mapped_column(String(5))
