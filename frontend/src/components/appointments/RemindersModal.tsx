@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { addDays, subDays, format, parseISO } from "date-fns";
+import { addDays, subDays, format, parseISO, differenceInYears } from "date-fns";
 import { es } from "date-fns/locale";
 import { X, MessageCircle, Check } from "lucide-react";
 import { useAppointments } from "@/hooks/useAppointments";
@@ -10,8 +10,21 @@ import PatientSearch from "@/components/ui/PatientSearch";
 import Spinner from "@/components/ui/Spinner";
 
 const DEFAULT_TEMPLATE =
+  "Hola {trato} {nombre}, te recordamos tu cita el {fecha} a las {hora} con {doctor}. ¿Nos confirmas tu asistencia? ¡Gracias!";
+const OLD_DEFAULT_TEMPLATE =
   "Hola {nombre}, te recordamos tu cita el {fecha} a las {hora} con {doctor}. ¿Nos confirmas tu asistencia? ¡Gracias!";
 const TEMPLATE_KEY = "smileos:reminder-template";
+const ELDER_AGE = 60; // desde esta edad: don / doña
+const ADULT_AGE = 18; // desde esta edad: Sr. / Sra.
+
+/** Trato según sexo y edad: don/doña (60+), Sr./Sra. (18-59). Menores o datos faltantes: sin trato. */
+function treatment(gender?: string | null, birth?: string | null): string {
+  if (!birth || (gender !== "M" && gender !== "F")) return "";
+  const age = differenceInYears(new Date(), parseISO(birth));
+  if (!Number.isFinite(age) || age < ADULT_AGE) return "";
+  if (age >= ELDER_AGE) return gender === "F" ? "doña" : "don";
+  return gender === "F" ? "Sra." : "Sr.";
+}
 const SENT_KEY = "smileos:reminders-sent";
 const DEFAULT_COUNTRY_CODE = "505"; // Nicaragua: números de 8 dígitos se completan con este prefijo
 
@@ -53,6 +66,7 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     patient_name: string;
     dentist_name: string;
     contact_phone: string | null;
+    trato: string;
     event?: CalendarEvent; // solo filas que vienen de Google Calendar
   };
   const ownKeys = new Set(ownAppts.map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()));
@@ -65,6 +79,7 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
         patient_name: a.patient_name,
         dentist_name: a.dentist_name,
         contact_phone: a.contact_phone ?? a.guest_phone ?? null,
+        trato: treatment(a.patient_gender, a.patient_birth_date),
       })),
     ...calEvents
       .filter((e) => format(parseISO(e.start_at), "yyyy-MM-dd") === day)
@@ -77,12 +92,13 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
         dentist_name: "",
         // Teléfono de la ficha del paciente; si no hay, el que venga en la descripción del evento
         contact_phone: e.patient_phone ?? e.event_phone ?? null,
+        trato: treatment(e.patient_gender, e.patient_birth_date),
       })),
   ];
 
   useEffect(() => {
     const t = readLS(TEMPLATE_KEY);
-    if (t) setTemplate(t);
+    if (t) setTemplate(t === OLD_DEFAULT_TEMPLATE ? DEFAULT_TEMPLATE : t);
     try { setSent(JSON.parse(readLS(SENT_KEY) ?? "{}")); } catch { setSent({}); }
   }, []);
 
@@ -94,6 +110,8 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
   function messageFor(a: Row): string {
     const when = parseISO(a.scheduled_at);
     return template
+      .replaceAll("{trato} ", a.trato ? a.trato + " " : "")
+      .replaceAll("{trato}", a.trato)
       .replaceAll("{nombre}", a.patient_name.split(" ")[0] || a.patient_name)
       .replaceAll("{fecha}", format(when, "EEEE d 'de' MMMM", { locale: es }))
       .replaceAll("{hora}", format(when, "h:mm a"))
@@ -163,7 +181,7 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
 
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-gray-300 mb-1">
-              Mensaje (puedes usar {"{nombre}"}, {"{fecha}"}, {"{hora}"}, {"{doctor}"})
+              Mensaje (puedes usar {"{trato}"}, {"{nombre}"}, {"{fecha}"}, {"{hora}"}, {"{doctor}"})
             </label>
             <textarea
               rows={3} value={template} onChange={(e) => changeTemplate(e.target.value)}

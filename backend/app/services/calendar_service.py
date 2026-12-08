@@ -631,6 +631,11 @@ async def get_events(
             "patient_id": str(e.patient_id) if e.patient_id else None,
             "patient_name": patients[e.patient_id].full_name if e.patient_id in patients else None,
             "patient_phone": patients[e.patient_id].phone if e.patient_id in patients else None,
+            "patient_gender": patients[e.patient_id].gender if e.patient_id in patients else None,
+            "patient_birth_date": (
+                patients[e.patient_id].date_of_birth.isoformat()
+                if e.patient_id in patients and patients[e.patient_id].date_of_birth else None
+            ),
             "match_confidence": e.match_confidence,
             "match_method": e.match_method,
             "event_phone": e.event_phone,

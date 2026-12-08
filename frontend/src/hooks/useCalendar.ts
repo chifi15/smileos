@@ -11,6 +11,8 @@ export interface CalendarEvent {
   patient_id: string | null;
   patient_name?: string | null;
   patient_phone?: string | null;
+  patient_gender?: string | null;
+  patient_birth_date?: string | null;
   match_confidence: number | null;
   /** telefono | nombre | ambiguo | manual */
   match_method?: "telefono" | "nombre" | "ambiguo" | "manual" | null;
