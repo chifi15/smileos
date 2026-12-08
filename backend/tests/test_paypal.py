@@ -142,3 +142,21 @@ def test_webhook_cancelada_conserva_lo_ya_pagado(client, clinic, paypal):
     sub["status"] = "CANCELLED"
     client.post("/api/v1/billing/paypal/webhook", json=_event("BILLING.SUBSCRIPTION.CANCELLED", sid))
     assert _plan(clinic)["plan"] == "pro"
+
+
+def test_webhook_reactivada_vuelve_a_activar(client, clinic, paypal):
+    sid, sub = _sub(clinic)
+    paypal.subs[sid] = sub
+    clinic.post("/billing/paypal/confirm", json={"subscription_id": sid})
+    client.post("/api/v1/billing/paypal/webhook", json=_event("BILLING.SUBSCRIPTION.SUSPENDED", sid))
+    assert _plan(clinic)["plan"] == "free"
+    client.post("/api/v1/billing/paypal/webhook", json=_event("BILLING.SUBSCRIPTION.RE-ACTIVATED", sid))
+    assert _plan(clinic)["plan"] == "pro"
+
+
+def test_webhook_de_otros_eventos_se_ignora_sin_consultar(client, clinic, paypal):
+    antes = paypal.calls
+    r = client.post("/api/v1/billing/paypal/webhook", json={
+        "id": "WH-OTRO-1", "event_type": "CHECKOUT.ORDER.APPROVED", "resource": {"id": "ORDER-123"}})
+    assert r.status_code == 200 and r.json()["data"] == "ignorado"
+    assert paypal.calls == antes

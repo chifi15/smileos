@@ -135,9 +135,17 @@ async def already_processed(db: AsyncSession, event_id: str, event_type: str) ->
     return res.scalar_one_or_none() is None
 
 
+ACTIVATING = {"BILLING.SUBSCRIPTION.ACTIVATED", "BILLING.SUBSCRIPTION.RE-ACTIVATED",
+              "BILLING.SUBSCRIPTION.RENEWED", "PAYMENT.SALE.COMPLETED"}
+ENDING = {"BILLING.SUBSCRIPTION.SUSPENDED", "BILLING.SUBSCRIPTION.EXPIRED"}
+CANCELLING = {"BILLING.SUBSCRIPTION.CANCELLED"}
+
+
 async def handle_event(db: AsyncSession, event: dict) -> str:
     """Aplica un aviso ya verificado. Siempre consulta a PayPal el estado real de la suscripción."""
     etype = event.get("event_type", "")
+    if etype not in ACTIVATING | ENDING | CANCELLING:
+        return "ignorado"  # cualquier otro evento de PayPal no nos interesa
     resource = event.get("resource") or {}
     sub_id = resource.get("billing_agreement_id") if etype.startswith("PAYMENT.") else resource.get("id")
     if not sub_id:
@@ -154,13 +162,13 @@ async def handle_event(db: AsyncSession, event: dict) -> str:
     if clinic is None:
         return "clinica_desconocida"
 
-    if etype in ("BILLING.SUBSCRIPTION.ACTIVATED", "PAYMENT.SALE.COMPLETED", "BILLING.SUBSCRIPTION.RENEWED"):
+    if etype in ACTIVATING:
         await activate_from_subscription(db, clinic, sub)
         return "activado"
-    if etype in ("BILLING.SUBSCRIPTION.SUSPENDED", "BILLING.SUBSCRIPTION.EXPIRED"):
+    if etype in ENDING:
         clinic.plan_expires_at = datetime.now(timezone.utc)
         return "vencido"
-    if etype == "BILLING.SUBSCRIPTION.CANCELLED":
+    if etype in CANCELLING:
         # Ya pagó el período actual: conserva el plan hasta su vencimiento, sin renovarse.
         return "cancelado_sin_renovar"
     return "ignorado"
