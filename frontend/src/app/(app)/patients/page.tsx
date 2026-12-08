@@ -173,7 +173,7 @@ function PatientsContent() {
                   ? `Límite alcanzado: ${planStatus.patient_count}/${planStatus.patient_limit} pacientes.`
                   : `${planStatus.patient_count}/${planStatus.patient_limit} pacientes usados en el plan Free.`}
               {" "}
-              <strong>Actualiza a Pro o Clinic para pacientes ilimitados.</strong>
+              <strong>Actualiza a Plus o Pro para pacientes ilimitados.</strong>
             </span>
           </div>
         );

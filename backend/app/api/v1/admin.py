@@ -329,8 +329,8 @@ async def register_payment(
     from app.api.v1.settings import PLAN_FEATURES as _PF
     from sqlalchemy.orm.attributes import flag_modified
 
-    if body.plan not in ("pro", "clinic"):
-        raise HTTPException(status_code=400, detail="El plan debe ser pro o clinic.")
+    if body.plan not in ("plus", "pro"):
+        raise HTTPException(status_code=400, detail="El plan debe ser plus o pro.")
     if body.months < 1 or body.months > 36:
         raise HTTPException(status_code=400, detail="Los meses deben estar entre 1 y 36.")
     if body.amount_usd < 0:

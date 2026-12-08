@@ -35,8 +35,8 @@ export default function PlanGate({ feature, children }: PlanGateProps) {
           {feature} requiere un plan de pago
         </h2>
         <p className="text-sm text-slate-500 dark:text-gray-400 max-w-sm">
-          Esta función está disponible en los planes <strong>Pro</strong> y{" "}
-          <strong>Clinic</strong>. Actualiza tu plan para desbloquearla.
+          Esta función está disponible en los planes <strong>Plus</strong> y{" "}
+          <strong>Pro</strong>. Actualiza tu plan para desbloquearla.
         </p>
       </div>
       <div className="flex items-center gap-3">

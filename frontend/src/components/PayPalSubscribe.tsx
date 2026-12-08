@@ -9,13 +9,13 @@ interface PayPalConfig {
   enabled: boolean;
   env?: string;
   client_id?: string;
-  plans?: { pro: string; clinic: string };
+  plans?: { plus: string; pro: string };
   clinic_id?: string;
 }
 
-const PRICES: Record<"pro" | "clinic", { name: string; usd: number }> = {
-  pro: { name: "Pro", usd: 29 },
-  clinic: { name: "Clinic", usd: 59 },
+const PRICES: Record<"plus" | "pro", { name: string; usd: number }> = {
+  plus: { name: "Plus", usd: 29 },
+  pro: { name: "Pro", usd: 59 },
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -32,7 +32,7 @@ function loadSdk(clientId: string): Promise<any> {
   });
 }
 
-export default function PayPalSubscribe({ plan, currentPlan }: { plan: "pro" | "clinic"; currentPlan: string }) {
+export default function PayPalSubscribe({ plan, currentPlan }: { plan: "plus" | "pro"; currentPlan: string }) {
   const qc = useQueryClient();
   const { data: cfg } = useQuery({
     queryKey: ["paypal-config"],

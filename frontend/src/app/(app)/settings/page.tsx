@@ -86,8 +86,8 @@ const PLAN_DETAILS = [
     locked: ["Reserva online", "Reportes financieros", "Log de actividad"],
   },
   {
-    key: "pro",
-    name: "Pro",
+    key: "plus",
+    name: "Plus",
     price: 29,
     features: [
       "Pacientes ilimitados",
@@ -100,12 +100,12 @@ const PLAN_DETAILS = [
     locked: [],
   },
   {
-    key: "clinic",
-    name: "Clinic",
+    key: "pro",
+    name: "Pro",
     price: 59,
     features: [
       "Pacientes ilimitados",
-      "Todo lo del plan Pro",
+      "Todo lo del plan Plus",
       "Smile Rewards (fidelización, próximamente)",
       "Soporte prioritario",
       "Múltiples sucursales (próximamente)",
@@ -579,7 +579,7 @@ function SettingsContent() {
 
               {/* Planes disponibles */}
               <PlanPreviewCards currentPlan={planStatus.plan} previewPlan={previewPlan} onPreview={setPreviewPlan} />
-              {(previewPlan === "pro" || previewPlan === "clinic") && (
+              {(previewPlan === "plus" || previewPlan === "pro") && (
                 <PayPalSubscribe plan={previewPlan} currentPlan={planStatus.plan} />
               )}
               <p className="text-xs text-slate-400 dark:text-gray-500">

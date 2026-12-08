@@ -59,7 +59,7 @@ def test_config_desactivada_sin_credenciales(clinic):
 
 def test_config_activada_entrega_planes_y_clinica(clinic, paypal):
     d = clinic.get("/billing/paypal/config").json()["data"]
-    assert d["enabled"] and d["plans"] == {"pro": "P-PRO", "clinic": "P-CLINIC"}
+    assert d["enabled"] and d["plans"] == {"plus": "P-PRO", "pro": "P-CLINIC"}
     assert d["clinic_id"] == clinic.clinic_id and "secret" not in str(d).lower()
 
 
@@ -69,7 +69,7 @@ def test_confirmar_activa_el_plan_con_vencimiento(clinic, paypal):
     r = clinic.post("/billing/paypal/confirm", json={"subscription_id": sid})
     assert r.status_code == 200, r.text
     p = _plan(clinic)
-    assert p["plan"] == "pro" and not p["is_expired"] and p["days_left"] >= 30
+    assert p["plan"] == "plus" and not p["is_expired"] and p["days_left"] >= 30
 
 
 def test_confirmar_rechaza_suscripcion_de_otra_clinica(make_clinic, paypal):
@@ -107,7 +107,7 @@ def test_webhook_activa_y_no_repite_el_mismo_aviso(client, clinic, paypal):
     paypal.subs[sid] = sub
     ev = _event("PAYMENT.SALE.COMPLETED", sid)
     assert client.post("/api/v1/billing/paypal/webhook", json=ev).status_code == 200
-    assert _plan(clinic)["plan"] == "clinic"
+    assert _plan(clinic)["plan"] == "pro"
     llamadas = paypal.calls
     r = client.post("/api/v1/billing/paypal/webhook", json=ev)
     assert r.status_code == 200 and r.json()["data"] == "duplicado"
@@ -141,7 +141,7 @@ def test_webhook_cancelada_conserva_lo_ya_pagado(client, clinic, paypal):
     clinic.post("/billing/paypal/confirm", json={"subscription_id": sid})
     sub["status"] = "CANCELLED"
     client.post("/api/v1/billing/paypal/webhook", json=_event("BILLING.SUBSCRIPTION.CANCELLED", sid))
-    assert _plan(clinic)["plan"] == "pro"
+    assert _plan(clinic)["plan"] == "plus"
 
 
 def test_webhook_reactivada_vuelve_a_activar(client, clinic, paypal):
@@ -151,7 +151,7 @@ def test_webhook_reactivada_vuelve_a_activar(client, clinic, paypal):
     client.post("/api/v1/billing/paypal/webhook", json=_event("BILLING.SUBSCRIPTION.SUSPENDED", sid))
     assert _plan(clinic)["plan"] == "free"
     client.post("/api/v1/billing/paypal/webhook", json=_event("BILLING.SUBSCRIPTION.RE-ACTIVATED", sid))
-    assert _plan(clinic)["plan"] == "pro"
+    assert _plan(clinic)["plan"] == "plus"
 
 
 def test_webhook_de_otros_eventos_se_ignora_sin_consultar(client, clinic, paypal):

@@ -25,8 +25,8 @@ ALL_FEATURES = ["rewards", "booking", "costos", "finances", "reportes", "activid
 BASE_FEATURES = ["costos", "finances", "inventario"]
 PLAN_FEATURES: dict[str, list[str]] = {
     "free":   [],
+    "plus":   ["booking", "reportes", "actividad", "segmentacion"],
     "pro":    ["booking", "reportes", "actividad", "segmentacion"],
-    "clinic": ["booking", "reportes", "actividad", "segmentacion"],
 }
 
 
