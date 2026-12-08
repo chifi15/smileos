@@ -66,9 +66,16 @@ def _attr(p: Any, name: str):
     return getattr(p, name, None)
 
 
-def name_score(event_name: str, patient: Any) -> float:
-    """0..1. Un nombre de una sola palabra no se vincula (demasiado ambiguo)."""
-    ev = normalize(event_name).split()
+_FILLER = {"dr", "dra", "doc", "sr", "sra", "srta", "lic", "cita", "paciente", "pcte", "px"}
+
+
+def _clean_tokens(text: str) -> list[str]:
+    """Palabras del texto sin tildes/mayúsculas, sin tratamientos (Dr., Sra.), horas ni números sueltos."""
+    return [t for t in normalize(text).split() if t not in _FILLER and not t.isdigit()]
+
+
+def _score_tokens(ev: list[str], patient: Any) -> float:
+    """Similitud 0..1 entre una lista de palabras del evento y el nombre del paciente."""
     if len(ev) < 2:
         return 0.0
     full = normalize(f"{_attr(patient, 'first_name')} {_attr(patient, 'last_name')}")
@@ -100,6 +107,22 @@ def name_score(event_name: str, patient: Any) -> float:
     if ratios:
         score = max(score, 0.93 * (sum(ratios) / len(ratios)))
     return score
+
+
+def name_score(event_name: str, patient: Any) -> float:
+    """0..1. No distingue mayúsculas ni tildes. Si el título trae palabras extra sin separador
+    ("juan perez limpieza", "dra maria lopez 3pm") prueba también tramos de 2 a 4 palabras.
+    Un nombre de una sola palabra no se vincula (demasiado ambiguo)."""
+    toks = _clean_tokens(event_name)
+    if len(toks) < 2:
+        return 0.0
+    best = _score_tokens(toks, patient)
+    n = len(toks)
+    if n > 2:
+        for size in range(2, min(4, n - 1) + 1):
+            for i in range(0, n - size + 1):
+                best = max(best, _score_tokens(toks[i:i + size], patient))
+    return best
 
 
 def _patient_phone_keys(p: Any) -> set[str]:

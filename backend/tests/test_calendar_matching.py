@@ -79,3 +79,20 @@ def test_shared_phone_family_resolved_by_name():
 def test_event_phone_kept_when_no_patient():
     m = match_event("Desconocido Nuevo", "Cel 8123-4567", "x", [pat("A", "B")])
     assert m.patient_id is None and m.event_phone == "81234567"
+
+
+def test_case_and_accents_are_ignored():
+    a = pat("María José", "López Pérez")
+    for title in ["maría lópez", "MARIA LOPEZ", "mAriA lOpEz", "maria lopez"]:
+        assert match_event(title, None, title, [a]).patient_id == a.id, title
+
+
+def test_extra_words_without_separator():
+    a = pat("Juan Carlos", "Pérez Mora")
+    for title in ["juan perez limpieza", "dra juan perez", "juan perez 3pm", "cita juan perez ortodoncia control"]:
+        assert match_event(title, None, title, [a]).patient_id == a.id, title
+
+
+def test_extra_words_do_not_create_false_match():
+    a = pat("Juan", "Pérez")
+    assert match_event("limpieza dental control", None, "limpieza dental control", [a]).patient_id is None
