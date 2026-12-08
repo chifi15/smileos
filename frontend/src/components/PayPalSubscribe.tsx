@@ -53,7 +53,7 @@ export default function PayPalSubscribe({ plan, currentPlan }: { plan: "pro" | "
         if (cancelled || !paypal) return;
         paypal
           .Buttons({
-            style: { layout: "vertical", shape: "rect", label: "subscribe" },
+            style: { layout: "horizontal", shape: "pill", color: "black", label: "subscribe", tagline: false },
             createSubscription: (_d: unknown, actions: any) =>
               actions.subscription.create({ plan_id: cfg.plans![choice], custom_id: cfg.clinic_id }),
             onApprove: async (data: { subscriptionID: string }) => {
