@@ -5,7 +5,8 @@ import { addDays, subDays, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { X, MessageCircle, Check } from "lucide-react";
 import { useAppointments } from "@/hooks/useAppointments";
-import { useCalendarEvents, useCalendarStatus } from "@/hooks/useCalendar";
+import { useCalendarEvents, useCalendarStatus, useLinkCalendarEventPatient, CalendarEvent } from "@/hooks/useCalendar";
+import PatientSearch from "@/components/ui/PatientSearch";
 import Spinner from "@/components/ui/Spinner";
 
 const DEFAULT_TEMPLATE =
@@ -43,6 +44,8 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     calOn,
   );
   const isLoading = l1 || (calOn && l2);
+  const link = useLinkCalendarEventPatient();
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
 
   type Row = {
     key: string;
@@ -50,6 +53,7 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     patient_name: string;
     dentist_name: string;
     contact_phone: string | null;
+    event?: CalendarEvent; // solo filas que vienen de Google Calendar
   };
   const ownKeys = new Set(ownAppts.map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()));
   const rows: Row[] = [
@@ -66,11 +70,13 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
       .filter((e) => format(parseISO(e.start_at), "yyyy-MM-dd") === day)
       .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + (e.patient_name ?? e.title).toLowerCase()))
       .map((e) => ({
+        event: e,
         key: `g-${e.id}`,
         scheduled_at: e.start_at,
         patient_name: e.patient_name ?? e.title,
         dentist_name: "",
-        contact_phone: e.patient_phone ?? null,
+        // Teléfono de la ficha del paciente; si no hay, el que venga en la descripción del evento
+        contact_phone: e.patient_phone ?? e.event_phone ?? null,
       })),
   ];
 
@@ -98,6 +104,28 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     const next = { ...sent, [`${a.key}:${a.scheduled_at}`]: true };
     setSent(next);
     writeLS(SENT_KEY, JSON.stringify(next));
+  }
+
+  function linkBadge(ev: CalendarEvent) {
+    const pct = ev.match_confidence != null ? Math.round(ev.match_confidence * 100) : null;
+    switch (ev.match_method) {
+      case "telefono":
+        return { text: "Vinculado por teléfono", cls: "text-green-700 dark:text-green-400" };
+      case "manual":
+        return ev.patient_id
+          ? { text: "Vinculado a mano", cls: "text-blue-700 dark:text-blue-400" }
+          : { text: "Sin paciente (a mano)", cls: "text-slate-500 dark:text-gray-400" };
+      case "nombre":
+        return pct != null && pct < 90
+          ? { text: `Revisa: parecido por nombre (${pct} %)`, cls: "text-amber-700 dark:text-amber-400" }
+          : { text: `Vinculado por nombre (${pct ?? 100} %)`, cls: "text-green-700 dark:text-green-400" };
+      case "ambiguo":
+        return { text: "Varios pacientes coinciden: elige uno", cls: "text-amber-700 dark:text-amber-400" };
+      default:
+        return ev.patient_id
+          ? { text: "Vinculado", cls: "text-green-700 dark:text-green-400" }
+          : { text: "Sin vincular", cls: "text-red-600 dark:text-red-400" };
+    }
   }
 
   const list = [...rows].sort((x, y) => parseISO(x.scheduled_at).getTime() - parseISO(y.scheduled_at).getTime());
@@ -156,7 +184,8 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
                 const num = waNumber(a.contact_phone);
                 const done = !!sent[`${a.key}:${a.scheduled_at}`];
                 return (
-                  <li key={a.key} className="flex items-center gap-3 px-4 py-3">
+                  <li key={a.key} className="px-4 py-3">
+                    <div className="flex items-center gap-3">
                     <span className="w-16 shrink-0 text-sm font-semibold text-slate-800 dark:text-white">
                       {format(parseISO(a.scheduled_at), "h:mm a")}
                     </span>
@@ -192,6 +221,68 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
                     ) : (
                       <span className="text-xs text-slate-400 dark:text-gray-500">Sin teléfono</span>
                     )}
+                    </div>
+                    {a.event && (() => {
+                      const ev = a.event;
+                      const badge = linkBadge(ev);
+                      const needsLink = !ev.patient_id || ev.match_method === "ambiguo";
+                      const open = pickerFor === a.key || (needsLink && !num && pickerFor !== `x-${a.key}`);
+                      return (
+                        <div className="mt-2 pl-[4.75rem] space-y-2">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                            <span className={badge.cls}>{badge.text}</span>
+                            {!open && (
+                              <button
+                                type="button"
+                                onClick={() => setPickerFor(a.key)}
+                                className="text-blue-600 dark:text-blue-400 hover:underline"
+                              >
+                                {ev.patient_id ? "Cambiar paciente" : "Vincular paciente"}
+                              </button>
+                            )}
+                          </div>
+                          {ev.match_method === "ambiguo" && (ev.candidates?.length ?? 0) > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {ev.candidates!.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  disabled={link.isPending}
+                                  onClick={() => link.mutate({ eventId: ev.id, patientId: c.id })}
+                                  className="rounded-lg border border-slate-200 dark:border-gray-600 px-2.5 py-1 text-left text-xs text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-60"
+                                >
+                                  <span className="font-medium">{c.name}</span>
+                                  <span className="ml-1.5 text-slate-500 dark:text-gray-400">{c.phone || "sin teléfono"}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {open && (
+                            <div className="flex items-start gap-2">
+                              <div className="flex-1">
+                                <PatientSearch
+                                  value={null}
+                                  placeholder="Buscar paciente por nombre o teléfono…"
+                                  onChange={(p) => {
+                                    if (p) {
+                                      link.mutate({ eventId: ev.id, patientId: p.id });
+                                      setPickerFor(null);
+                                    }
+                                  }}
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setPickerFor(`x-${a.key}`)}
+                                className="mt-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-gray-200"
+                              >
+                                Cerrar
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </li>
                 );
               })}

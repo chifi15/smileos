@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from sqlalchemy import String, DateTime, Float, ForeignKey, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
@@ -24,6 +25,12 @@ class CalendarEvent(UUIDMixin, Base):
     )
     match_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     gcal_color: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # telefono | nombre | ambiguo | manual
+    match_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # ids (str) de pacientes igual de probables cuando el vínculo es ambiguo
+    match_candidates: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # teléfono escrito en la descripción del evento (sirve para recordatorios si no hay paciente)
+    event_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

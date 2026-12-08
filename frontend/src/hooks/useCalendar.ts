@@ -12,6 +12,12 @@ export interface CalendarEvent {
   patient_name?: string | null;
   patient_phone?: string | null;
   match_confidence: number | null;
+  /** telefono | nombre | ambiguo | manual */
+  match_method?: "telefono" | "nombre" | "ambiguo" | "manual" | null;
+  /** Teléfono escrito en la descripción del evento */
+  event_phone?: string | null;
+  /** Pacientes igual de probables cuando el vínculo es ambiguo */
+  candidates?: { id: string; name: string; phone: string | null }[];
   gcal_color: string | null;
 }
 
@@ -44,6 +50,20 @@ export function useCalendarEvents(dateFrom: string, dateTo: string, enabled = tr
     },
     enabled: enabled && !!dateFrom && !!dateTo,
     staleTime: 1000 * 60 * 15, // 15 min
+  });
+}
+
+/** Vincula (o desvincula con null) un evento de Google Calendar con un paciente. */
+export function useLinkCalendarEventPatient() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, patientId }: { eventId: string; patientId: string | null }) =>
+      apiClient.patch(`/api/v1/calendar/events/${eventId}/patient`, { patient_id: patientId }),
+    onSuccess: () => {
+      toast.success("Paciente vinculado.");
+      qc.invalidateQueries({ queryKey: ["calendar"] });
+    },
+    onError: () => toast.error("No se pudo vincular el paciente."),
   });
 }
 

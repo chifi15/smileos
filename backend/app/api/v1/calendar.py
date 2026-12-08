@@ -169,6 +169,22 @@ async def get_events(
     return {"success": True, "data": events}
 
 
+class LinkPatientBody(BaseModel):
+    patient_id: uuid.UUID | None = None
+
+
+@router.patch("/events/{event_id}/patient")
+async def link_event_patient(
+    event_id: uuid.UUID,
+    body: LinkPatientBody,
+    user: Annotated[object, require_permission("manage_patients")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Vincula a mano un evento de Google Calendar con un paciente (null = desvincular)."""
+    data = await calendar_service.link_event_patient(db, user.clinic_id, event_id, body.patient_id)
+    return {"success": True, "data": data}
+
+
 @router.get("/search")
 async def search_events(
     user: Annotated[object, require_permission("view_patients")],

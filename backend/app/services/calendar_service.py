@@ -17,6 +17,7 @@ from app.models.calendar import CalendarEvent
 from app.models.patient import Patient
 from app.models.clinic import ClinicSettings
 from app.models.appointment import Appointment
+from app.services.calendar_matching import match_event
 
 
 # ─── iCal parser ──────────────────────────────────────────────────────────────
@@ -67,7 +68,7 @@ def _parse_ical(raw: str) -> list[dict]:
             # Key puede incluir parámetros: DTSTART;TZID=America/Managua:20260815T100000
             raw_key, _, val = line.partition(":")
             key = raw_key.split(";")[0].upper()
-            if key in ("UID", "SUMMARY", "DTSTART", "DTEND", "STATUS", "COLOR"):
+            if key in ("UID", "SUMMARY", "DESCRIPTION", "DTSTART", "DTEND", "STATUS", "COLOR"):
                 current[key] = val.strip()
 
     return events
@@ -114,6 +115,49 @@ def _match_patient_rows(name: str, patients: list) -> tuple[uuid.UUID | None, fl
     if best_score >= 0.75:
         return best_id, best_score
     return None, 0.0
+
+
+# ─── Vínculo evento ↔ paciente ────────────────────────────────────────────────
+
+async def _load_patients(db: AsyncSession, clinic_id: uuid.UUID) -> list:
+    result = await db.execute(
+        select(Patient.id, Patient.first_name, Patient.last_name, Patient.phone, Patient.phone_secondary)
+        .where(Patient.clinic_id == clinic_id, Patient.is_active == True)  # noqa: E712
+    )
+    return list(result.fetchall())
+
+
+async def _load_manual_links(db: AsyncSession, clinic_id: uuid.UUID) -> dict:
+    """Vínculos hechos a mano: se conservan aunque el sync borre y vuelva a crear los eventos.
+    Clave = id del evento en Google (o UID de iCal)."""
+    result = await db.execute(
+        select(CalendarEvent.google_event_id, CalendarEvent.ical_uid, CalendarEvent.patient_id)
+        .where(CalendarEvent.clinic_id == clinic_id, CalendarEvent.match_method == "manual")
+    )
+    links: dict = {}
+    for r in result.fetchall():
+        links[r.google_event_id or r.ical_uid] = r.patient_id
+        links[r.ical_uid] = r.patient_id
+    return links
+
+
+def _match_fields(event_key: str, name: str, description: str | None, summary: str,
+                  patients: list, manual_links: dict) -> dict:
+    """Campos de vínculo para una fila de calendar_events."""
+    if event_key in manual_links:
+        pid = manual_links[event_key]
+        return {
+            "patient_id": pid, "match_confidence": 1.0 if pid else None,
+            "match_method": "manual", "match_candidates": None, "event_phone": None,
+        }
+    m = match_event(name, description, summary, patients)
+    return {
+        "patient_id": m.patient_id,
+        "match_confidence": m.confidence if m.patient_id else None,
+        "match_method": m.method,
+        "match_candidates": [str(c) for c in m.candidates] or None,
+        "event_phone": m.event_phone,
+    }
 
 
 # ─── Google Calendar color names → hex ────────────────────────────────────────
@@ -175,7 +219,8 @@ async def _fetch_colors_and_calendar(access_token: str, cal_id: str):
 
 
 def _build_event_row(item: dict, clinic_id: uuid.UUID, event_colors: dict,
-                     calendar_default_color, smileos_times: set, patients: list, now: datetime):
+                     calendar_default_color, smileos_times: set, patients: list, now: datetime,
+                     manual_links: dict | None = None):
     """Convierte un item de Google Calendar en fila para insertar. Retorna None si debe omitirse."""
     if item.get("extendedProperties", {}).get("private", {}).get("smileos") == "1":
         return None
@@ -194,7 +239,7 @@ def _build_event_row(item: dict, clinic_id: uuid.UUID, event_colors: dict,
     color_id = item.get("colorId")
     hex_color = (event_colors.get(str(color_id)) if color_id else None) or calendar_default_color
     patient_name = _extract_name(summary)
-    patient_id, confidence = _match_patient_rows(patient_name, patients)
+    match = _match_fields(event_id, patient_name, item.get("description"), summary, patients, manual_links or {})
     return {
         "id": uuid.uuid4(),
         "clinic_id": clinic_id,
@@ -203,8 +248,7 @@ def _build_event_row(item: dict, clinic_id: uuid.UUID, event_colors: dict,
         "title": summary,
         "start_at": start_at,
         "end_at": end_at,
-        "patient_id": patient_id,
-        "match_confidence": confidence if patient_id else None,
+        **match,
         "gcal_color": hex_color,
         "created_at": now,
         "updated_at": now,
@@ -260,11 +304,8 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
                 else r.scheduled_at.astimezone(timezone.utc)
                 for r in appts_result.fetchall()
             }
-            patients_result = await db.execute(
-                select(Patient.id, Patient.first_name, Patient.last_name)
-                .where(Patient.clinic_id == clinic_id, Patient.is_active == True)  # noqa
-            )
-            patients = list(patients_result.fetchall())
+            patients = await _load_patients(db, clinic_id)
+            manual_links = await _load_manual_links(db, clinic_id)
 
             cancelled_ids = [i["id"] for i in gcal_items if i.get("status") == "cancelled"]
             active_items = [i for i in gcal_items if i.get("status") != "cancelled"]
@@ -286,7 +327,7 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
                         CalendarEvent.google_event_id == event_id,
                     )
                 )
-                row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now)
+                row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links)
                 if row:
                     rows.append(row)
 
@@ -333,17 +374,14 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
         else r.scheduled_at.astimezone(timezone.utc)
         for r in appts_result.fetchall()
     }
-    patients_result = await db.execute(
-        select(Patient.id, Patient.first_name, Patient.last_name)
-        .where(Patient.clinic_id == clinic_id, Patient.is_active == True)  # noqa
-    )
-    patients = list(patients_result.fetchall())
+    patients = await _load_patients(db, clinic_id)
+    manual_links = await _load_manual_links(db, clinic_id)
 
     rows = []
     for item in gcal_items:
         if item.get("status") == "cancelled":
             continue
-        row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now)
+        row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links)
         if row:
             rows.append(row)
 
@@ -445,11 +483,8 @@ async def sync_calendar(db: AsyncSession, clinic_id: uuid.UUID, quick: bool = Fa
     ical_events = _parse_ical(raw)
 
     # Cargar pacientes activos para matching (un solo query)
-    patients_result = await db.execute(
-        select(Patient.id, Patient.first_name, Patient.last_name)
-        .where(Patient.clinic_id == clinic_id, Patient.is_active == True)  # noqa
-    )
-    patients = list(patients_result.fetchall())
+    patients = await _load_patients(db, clinic_id)
+    manual_links = await _load_manual_links(db, clinic_id)
 
     # Construir lista de dicts para bulk upsert (procesado en memoria)
     now = datetime.now(timezone.utc)
@@ -473,8 +508,8 @@ async def sync_calendar(db: AsyncSession, clinic_id: uuid.UUID, quick: bool = Fa
 
         # Match paciente (en memoria, sin queries adicionales)
         patient_name = _extract_name(summary)
-        patient_id, confidence = _match_patient_rows(patient_name, patients)
-        if patient_id:
+        match = _match_fields(uid, patient_name, ev.get("DESCRIPTION"), summary, patients, manual_links)
+        if match["patient_id"]:
             matched += 1
 
         rows.append({
@@ -484,8 +519,7 @@ async def sync_calendar(db: AsyncSession, clinic_id: uuid.UUID, quick: bool = Fa
             "title": summary,
             "start_at": start_at,
             "end_at": end_at,
-            "patient_id": patient_id,
-            "match_confidence": confidence if patient_id else None,
+            **match,
             "gcal_color": _resolve_color(ev.get("COLOR")),
             "created_at": now,
             "updated_at": now,
@@ -504,6 +538,9 @@ async def sync_calendar(db: AsyncSession, clinic_id: uuid.UUID, quick: bool = Fa
                 "end_at": stmt.excluded.end_at,
                 "patient_id": stmt.excluded.patient_id,
                 "match_confidence": stmt.excluded.match_confidence,
+                "match_method": stmt.excluded.match_method,
+                "match_candidates": stmt.excluded.match_candidates,
+                "event_phone": stmt.excluded.event_phone,
                 "gcal_color": stmt.excluded.gcal_color,
                 "updated_at": stmt.excluded.updated_at,
             },
@@ -573,6 +610,12 @@ async def get_events(
     # Datos del paciente vinculado (para recordatorios)
     from app.models.patient import Patient
     pids = {e.patient_id for e in events if e.patient_id}
+    for e in events:
+        for c in (e.match_candidates or []):
+            try:
+                pids.add(uuid.UUID(c))
+            except ValueError:
+                pass
     patients: dict = {}
     if pids:
         prow = await db.execute(select(Patient).where(Patient.id.in_(pids), Patient.clinic_id == clinic_id))
@@ -589,7 +632,38 @@ async def get_events(
             "patient_name": patients[e.patient_id].full_name if e.patient_id in patients else None,
             "patient_phone": patients[e.patient_id].phone if e.patient_id in patients else None,
             "match_confidence": e.match_confidence,
+            "match_method": e.match_method,
+            "event_phone": e.event_phone,
+            "candidates": [
+                {"id": str(p.id), "name": p.full_name, "phone": p.phone}
+                for p in (patients.get(uuid.UUID(c)) for c in (e.match_candidates or []))
+                if p is not None
+            ],
             "gcal_color": e.gcal_color,
         }
         for e in events
     ]
+
+
+async def link_event_patient(
+    db: AsyncSession, clinic_id: uuid.UUID, event_id: uuid.UUID, patient_id: uuid.UUID | None
+) -> dict:
+    """Vincula (o desvincula, con patient_id=None) un evento a mano. El vínculo manual
+    se conserva en los siguientes sync."""
+    from app.core.exceptions import NotFoundError
+    from app.core.tenancy import ensure_in_clinic
+
+    ev = await db.scalar(
+        select(CalendarEvent).where(CalendarEvent.id == event_id, CalendarEvent.clinic_id == clinic_id)
+    )
+    if not ev:
+        raise NotFoundError("Evento")
+    await ensure_in_clinic(db, Patient, patient_id, clinic_id, "Paciente")
+
+    ev.patient_id = patient_id
+    ev.match_confidence = 1.0 if patient_id else None
+    ev.match_method = "manual"
+    ev.match_candidates = None
+    ev.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {"id": str(ev.id), "patient_id": str(patient_id) if patient_id else None}
