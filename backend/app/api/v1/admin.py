@@ -3,7 +3,9 @@ Panel de administración de plataforma — SmileOS.
 Protegido por el header X-Admin-Secret (no requiere cuenta de usuario).
 """
 import uuid
-from datetime import datetime
+from calendar import monthrange
+from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Annotated, Optional, Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -14,7 +16,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.models.clinic import Clinic, ClinicSettings
+from app.models.clinic import Clinic, ClinicSettings, ClinicPayment
 from app.api.v1.settings import ALL_FEATURES, BASE_FEATURES, PLAN_FEATURES
 from app.models.user import User
 from app.models.patient import Patient
@@ -279,6 +281,96 @@ async def update_plan(
             "features_applied": PLAN_FEATURES.get(body.plan, []),
         },
     }
+
+
+class PaymentCreate(BaseModel):
+    plan: str
+    months: int
+    amount_usd: Decimal
+    method: Optional[str] = None
+    note: Optional[str] = None
+
+
+def _add_months(dt: datetime, months: int) -> datetime:
+    m = dt.month - 1 + months
+    year, month = dt.year + m // 12, m % 12 + 1
+    return dt.replace(year=year, month=month, day=min(dt.day, monthrange(year, month)[1]))
+
+
+def _payment_row(p: ClinicPayment) -> dict:
+    return {
+        "id": str(p.id),
+        "plan": p.plan,
+        "months": p.months,
+        "amount_usd": float(p.amount_usd),
+        "method": p.method,
+        "note": p.note,
+        "period_start": p.period_start.isoformat(),
+        "period_end": p.period_end.isoformat(),
+        "created_at": p.created_at.isoformat(),
+    }
+
+
+@router.post("/clinics/{clinic_id}/payments", status_code=201)
+async def register_payment(
+    clinic_id: uuid.UUID,
+    body: PaymentCreate,
+    _: Annotated[None, AdminAuth],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Registra un pago y extiende la suscripción: suma los meses desde el vencimiento
+    actual (si sigue vigente y es el mismo plan) o desde hoy."""
+    from app.api.v1.settings import PLAN_FEATURES as _PF
+    from sqlalchemy.orm.attributes import flag_modified
+
+    if body.plan not in ("pro", "clinic"):
+        raise HTTPException(status_code=400, detail="El plan debe ser pro o clinic.")
+    if body.months < 1 or body.months > 36:
+        raise HTTPException(status_code=400, detail="Los meses deben estar entre 1 y 36.")
+    if body.amount_usd < 0:
+        raise HTTPException(status_code=400, detail="El monto no puede ser negativo.")
+    clinic = await db.scalar(select(Clinic).where(Clinic.id == clinic_id))
+    if not clinic:
+        raise HTTPException(status_code=404, detail="Clínica no encontrada.")
+
+    now = datetime.now(timezone.utc)
+    start = now
+    if clinic.plan == body.plan and clinic.plan_expires_at and clinic.plan_expires_at > now:
+        start = clinic.plan_expires_at
+    end = _add_months(start, body.months)
+
+    clinic.plan = body.plan
+    clinic.plan_expires_at = end
+    cs = await db.scalar(select(ClinicSettings).where(ClinicSettings.clinic_id == clinic_id))
+    if cs is not None:
+        cs.features = _PF.get(body.plan, [])
+        flag_modified(cs, "features")
+    payment = ClinicPayment(
+        clinic_id=clinic_id,
+        plan=body.plan,
+        months=body.months,
+        amount_usd=body.amount_usd,
+        method=(body.method or None),
+        note=(body.note or None),
+        period_start=start,
+        period_end=end,
+    )
+    db.add(payment)
+    await db.commit()
+    await db.refresh(payment)
+    return {"success": True, "data": {"payment": _payment_row(payment), "plan": clinic.plan, "plan_expires_at": end.isoformat()}}
+
+
+@router.get("/clinics/{clinic_id}/payments")
+async def list_payments(
+    clinic_id: uuid.UUID,
+    _: Annotated[None, AdminAuth],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    rows = (await db.execute(
+        select(ClinicPayment).where(ClinicPayment.clinic_id == clinic_id).order_by(ClinicPayment.created_at.desc())
+    )).scalars().all()
+    return {"success": True, "data": [_payment_row(r) for r in rows]}
 
 
 @router.post("/clinics/{clinic_id}/products", status_code=201)

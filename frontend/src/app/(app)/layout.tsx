@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { setAccessToken } from "@/lib/api-client";
 import Sidebar from "@/components/layout/Sidebar";
 import Spinner from "@/components/ui/Spinner";
+import PlanExpiryBanner from "@/components/layout/PlanExpiryBanner";
 import { Menu, PanelLeftOpen } from "lucide-react";
 
 const REFRESH_INTERVAL_MS = 7 * 60 * 60 * 1000;
@@ -119,6 +120,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       <main className={`flex-1 overflow-auto pt-14 md:pt-0 ${sidebarCollapsed ? "md:pl-14" : ""}`}>
+        <PlanExpiryBanner />
         {children}
       </main>
     </div>

@@ -137,7 +137,7 @@ function ClinicDrawer({
   secret: string;
   allClinics: ClinicRow[];
   onClose: () => void;
-  onPlanChanged: (id: string, plan: string) => void;
+  onPlanChanged: (id: string, plan: string, expiresAt?: string | null) => void;
 }) {
   const [tab, setTab] = useState<Tab>("plan");
   const [detail, setDetail] = useState<ClinicDetail | null>(null);
@@ -288,7 +288,7 @@ function PlanTab({
 }: {
   clinic: ClinicRow;
   secret: string;
-  onPlanChanged: (id: string, plan: string) => void;
+  onPlanChanged: (id: string, plan: string, expiresAt?: string | null) => void;
 }) {
   const [plan, setPlan] = useState(clinic.plan);
   const [expiresAt, setExpiresAt] = useState(
@@ -376,6 +376,8 @@ function PlanTab({
         )}
       </div>
 
+      <PaymentsSection clinic={clinic} secret={secret} plan={plan} onPaid={(p, exp) => { setPlan(p); setExpiresAt(exp.slice(0, 10)); onPlanChanged(clinic.id, p, exp); }} />
+
       {/* Clinic info summary */}
       <div className="rounded-xl border border-slate-100 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/30 p-4 space-y-2">
         <p className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide mb-3">Información</p>
@@ -393,6 +395,137 @@ function PlanTab({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ─── Pagos de suscripción ─────────────────────────────────────────────────────
+
+interface PaymentRow {
+  id: string;
+  plan: string;
+  months: number;
+  amount_usd: number;
+  method: string | null;
+  note: string | null;
+  period_start: string;
+  period_end: string;
+  created_at: string;
+}
+
+const PLAN_PRICE: Record<string, number> = { pro: 29, clinic: 59 };
+
+function PaymentsSection({
+  clinic,
+  secret,
+  plan,
+  onPaid,
+}: {
+  clinic: ClinicRow;
+  secret: string;
+  plan: string;
+  onPaid: (plan: string, expiresAt: string) => void;
+}) {
+  const [payPlan, setPayPlan] = useState<string>(plan === "clinic" ? "clinic" : "pro");
+  const [months, setMonths] = useState(1);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState("Transferencia");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [history, setHistory] = useState<PaymentRow[]>([]);
+
+  const suggested = (PLAN_PRICE[payPlan] ?? 0) * months;
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api(secret).get(`/api/v1/admin/clinics/${clinic.id}/payments`);
+      setHistory(data.data);
+    } catch {
+      setHistory([]);
+    }
+  }, [clinic.id, secret]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function register() {
+    setSaving(true);
+    setError("");
+    try {
+      const { data } = await api(secret).post(`/api/v1/admin/clinics/${clinic.id}/payments`, {
+        plan: payPlan,
+        months,
+        amount_usd: amount.trim() === "" ? suggested : Number(amount),
+        method: method.trim() || null,
+        note: note.trim() || null,
+      });
+      onPaid(data.data.plan, data.data.plan_expires_at);
+      setAmount("");
+      setNote("");
+      await load();
+    } catch (e: any) {
+      setError(e?.response?.data?.detail ?? "No se pudo registrar el pago.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const input = "rounded-xl border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-slate-800 dark:text-white focus:border-violet-400 focus:outline-none";
+
+  return (
+    <div className="rounded-xl border border-slate-100 dark:border-gray-700 p-4 space-y-4">
+      <p className="text-sm font-semibold text-slate-700 dark:text-gray-300">Registrar pago</p>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-xs text-slate-500 dark:text-gray-400">Plan
+          <select value={payPlan} onChange={(e) => setPayPlan(e.target.value)} className={`${input} w-full mt-1`}>
+            <option value="pro">Pro ($29/mes)</option>
+            <option value="clinic">Clinic ($59/mes)</option>
+          </select>
+        </label>
+        <label className="text-xs text-slate-500 dark:text-gray-400">Meses pagados
+          <select value={months} onChange={(e) => setMonths(Number(e.target.value))} className={`${input} w-full mt-1`}>
+            {[1, 2, 3, 6, 12].map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </label>
+        <label className="text-xs text-slate-500 dark:text-gray-400">Monto USD
+          <input type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)}
+            placeholder={String(suggested)} className={`${input} w-full mt-1`} />
+        </label>
+        <label className="text-xs text-slate-500 dark:text-gray-400">Forma de pago
+          <input value={method} onChange={(e) => setMethod(e.target.value)} className={`${input} w-full mt-1`} />
+        </label>
+        <label className="text-xs text-slate-500 dark:text-gray-400 col-span-2">Nota (opcional)
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej: ref. de transferencia" className={`${input} w-full mt-1`} />
+        </label>
+      </div>
+      <p className="text-xs text-slate-400 dark:text-gray-500">
+        La suscripción se extiende desde el vencimiento actual si sigue vigente; si ya venció, desde hoy.
+      </p>
+      <div className="flex items-center gap-3">
+        <button onClick={register} disabled={saving}
+          className="flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-60 transition-colors">
+          {saving && <Loader2 size={14} className="animate-spin" />}
+          Registrar pago y extender
+        </button>
+        {error && <span className="text-sm text-red-600">{error}</span>}
+      </div>
+
+      {history.length > 0 && (
+        <div className="pt-2">
+          <p className="text-xs font-semibold text-slate-500 dark:text-gray-400 uppercase tracking-wide mb-2">Historial de pagos</p>
+          <div className="space-y-1.5">
+            {history.map((p) => (
+              <div key={p.id} className="flex justify-between gap-3 text-xs text-slate-600 dark:text-gray-300">
+                <span>
+                  {format(parseISO(p.created_at), "d MMM yy", { locale: es })} · {p.plan.toUpperCase()} · {p.months} {p.months === 1 ? "mes" : "meses"}
+                  {p.method ? ` · ${p.method}` : ""}{p.note ? ` · ${p.note}` : ""}
+                </span>
+                <span className="font-medium whitespace-nowrap">${p.amount_usd.toFixed(2)} · hasta {format(parseISO(p.period_end), "d MMM yy", { locale: es })}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1308,9 +1441,10 @@ export default function AdminPage() {
       c.slug.toLowerCase().includes(search.toLowerCase())
   );
 
-  function handlePlanChanged(id: string, plan: string) {
-    setClinics((prev) => prev.map((c) => c.id === id ? { ...c, plan } : c));
-    if (selected?.id === id) setSelected((p) => p ? { ...p, plan } : p);
+  function handlePlanChanged(id: string, plan: string, expiresAt?: string | null) {
+    const patch = expiresAt !== undefined ? { plan, plan_expires_at: expiresAt } : { plan };
+    setClinics((prev) => prev.map((c) => c.id === id ? { ...c, ...patch } : c));
+    if (selected?.id === id) setSelected((p) => p ? { ...p, ...patch } : p);
   }
 
   return (
@@ -1408,8 +1542,14 @@ export default function AdminPage() {
                       <div className="flex flex-col gap-0.5">
                         <PlanBadge plan={clinic.plan} />
                         {clinic.plan_expires_at && (
-                          <span className="text-[10px] text-slate-400 dark:text-gray-500">
-                            Vence {format(parseISO(clinic.plan_expires_at), "d MMM yy", { locale: es })}
+                          <span className={`text-[10px] ${
+                            differenceInDays(parseISO(clinic.plan_expires_at), new Date()) < 0
+                              ? "font-semibold text-red-600"
+                              : differenceInDays(parseISO(clinic.plan_expires_at), new Date()) <= 7
+                              ? "font-semibold text-amber-600"
+                              : "text-slate-400 dark:text-gray-500"
+                          }`}>
+                            {differenceInDays(parseISO(clinic.plan_expires_at), new Date()) < 0 ? "Venció" : "Vence"} {format(parseISO(clinic.plan_expires_at), "d MMM yy", { locale: es })}
                           </span>
                         )}
                       </div>

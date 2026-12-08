@@ -40,6 +40,10 @@ async def get_plan(
 
     limit = plan_cfg["patient_limit"]
 
+    days_left = None
+    if clinic and clinic.plan_expires_at and (clinic.plan or "free") != "free":
+        days_left = (clinic.plan_expires_at - datetime.now(timezone.utc)).days
+
     return {
         "success": True,
         "data": {
@@ -49,6 +53,7 @@ async def get_plan(
             "patient_count": patient_count,
             "patient_limit": limit,
             "is_expired": is_expired,
+            "days_left": days_left,
             "plan_expires_at": clinic.plan_expires_at.isoformat() if clinic and clinic.plan_expires_at else None,
         },
     }

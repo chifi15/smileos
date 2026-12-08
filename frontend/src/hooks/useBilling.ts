@@ -8,6 +8,7 @@ export interface PlanStatus {
   patient_count: number;
   patient_limit: number | null;
   is_expired: boolean;
+  days_left: number | null;
   plan_expires_at: string | null;
 }
 
