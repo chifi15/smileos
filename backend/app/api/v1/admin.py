@@ -100,6 +100,12 @@ class AdminFixedCostsIn(BaseModel):
 
 # ─── Endpoints ────────────────────────────────────────────────────────────────
 
+@router.get("/sentry-test", dependencies=[AdminAuth])
+async def sentry_test():
+    """Provoca un error a propósito para comprobar que el monitoreo (Sentry) recibe avisos."""
+    raise RuntimeError("Prueba de Sentry: error provocado a propósito desde /admin/sentry-test")
+
+
 @router.get("/clinics")
 async def list_clinics(
     _: Annotated[None, AdminAuth],
