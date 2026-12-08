@@ -1409,6 +1409,25 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<ClinicRow | null>(null);
   const [search, setSearch] = useState("");
+  const [sentryMsg, setSentryMsg] = useState<string | null>(null);
+
+  // Provoca un error a propósito en el servidor para comprobar que Sentry recibe el aviso
+  async function testSentry(s: string) {
+    setSentryMsg("Enviando…");
+    try {
+      await api(s).get("/api/v1/admin/sentry-test");
+      setSentryMsg("El servidor no devolvió error (¿ruta no disponible?).");
+    } catch (e) {
+      const status = (e as { response?: { status?: number } })?.response?.status;
+      setSentryMsg(
+        status === 500
+          ? "Error de prueba enviado. Revisa Issues en Sentry (smileos-backend) en unos segundos."
+          : status === 403
+            ? "Clave de administrador incorrecta."
+            : `Respuesta inesperada (${status ?? "sin conexión"}).`,
+      );
+    }
+  }
 
   function handleAuth(s: string) {
     sessionStorage.setItem("admin_secret", s);
@@ -1475,6 +1494,13 @@ export default function AdminPage() {
               Actualizar
             </button>
             <button
+              onClick={() => testSentry(secret)}
+              className="rounded-lg px-3 py-2 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
+              title="Provoca un error de prueba para comprobar el monitoreo"
+            >
+              Probar Sentry
+            </button>
+            <button
               onClick={() => { sessionStorage.removeItem("admin_secret"); setSecret(null); }}
               className="text-xs text-slate-400 hover:text-red-500 transition-colors"
             >
@@ -1483,6 +1509,12 @@ export default function AdminPage() {
           </div>
         </div>
       </div>
+
+      {sentryMsg && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-100 dark:border-amber-800 px-6 py-2 text-xs text-amber-800 dark:text-amber-300 text-center">
+          {sentryMsg}
+        </div>
+      )}
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-6 py-6">
