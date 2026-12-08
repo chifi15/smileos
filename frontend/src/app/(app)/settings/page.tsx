@@ -470,14 +470,6 @@ function SettingsContent() {
     }
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Ir a la sección indicada en la dirección (#catalogo, #horario…) cuando ya cargó el contenido
-  useEffect(() => {
-    if (loadingSettings || typeof window === "undefined" || !window.location.hash) return;
-    const id = window.location.hash.slice(1);
-    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 400);
-    return () => clearTimeout(t);
-  }, [loadingSettings]);
-
   // Clinic form state
   const [displayName, setDisplayName] = useState("");
   const [legalName, setLegalName] = useState("");
@@ -669,7 +661,7 @@ function SettingsContent() {
       </section>
 
       {/* Google Calendar */}
-      <section id="calendar" className="scroll-mt-4 rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
+      <section className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-100 dark:border-gray-700 px-6 py-4">
           <CalendarDays size={16} className="text-slate-400 dark:text-gray-500" />
           <h2 className="font-semibold text-slate-800 dark:text-white">Google Calendar</h2>
@@ -840,7 +832,7 @@ function SettingsContent() {
       </section>
 
       {/* Users */}
-      <section id="usuarios" className="scroll-mt-4 rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
+      <section className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-gray-700 px-6 py-4">
           <div className="flex items-center gap-2">
             <Users size={16} className="text-slate-400 dark:text-gray-500" />
@@ -873,8 +865,6 @@ function SettingsContent() {
         open={showCreateUser}
         onClose={() => setShowCreateUser(false)}
       />
-
-      <div id="catalogo" className="scroll-mt-4"><PriceCatalogSection /></div>
 
       <ReservaOnlineGroup />
 
@@ -1303,7 +1293,7 @@ function ReservaOnlineGroup() {
   if (!features?.includes("booking")) return null;
   return (
     <>
-      <div id="horario" className="scroll-mt-4"><WorkingHoursSection /></div>
+      <WorkingHoursSection />
       <HolidaysSection />
       <DoctorDaysOffSection />
       <BookingTypesSection />
