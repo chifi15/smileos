@@ -31,6 +31,9 @@ function treatment(gender?: string | null, birth?: string | null): string {
   return gender === "F" ? "Sra." : "Sr.";
 }
 
+const SENT_KEY = "smileos:reminders-sent";
+const DEFAULT_COUNTRY_CODE = "505"; // Nicaragua: números de 8 dígitos se completan con este prefijo
+
 function readLS(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
 }
