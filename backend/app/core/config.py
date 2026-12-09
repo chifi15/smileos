@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     admin_secret: str = ""
     # Cuenta del administrador de plataforma — siempre ve todos los features
     admin_email: str = "admin@smileos.ni"
+    # Correo donde te avisamos cuando una clínica escribe a soporte (vacío = sin aviso por correo)
+    support_notify_email: str = ""
 
     # WhatsApp Cloud API
     whatsapp_token: str = ""

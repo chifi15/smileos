@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   LayoutDashboard,
+  LifeBuoy,
   Users,
   Calendar,
   ClipboardList,
@@ -51,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
 import { useLogout } from "@/hooks/useAuth";
 import { useClinicFeatures } from "@/hooks/useSettings";
+import { useSupportUnread } from "@/hooks/useSupport";
 import type { UserRole } from "@/types";
 import type { FeatureName } from "@/hooks/useSettings";
 
@@ -85,6 +87,7 @@ const NAV_DEF = [
     section: "Sistema",
     items: [
       { label: "Actividad", href: "/actividad", icon: Activity, feature: "actividad" as FeatureName },
+      { label: "Soporte", href: "/support", icon: LifeBuoy },
       { label: "Configuración", href: "/settings", icon: Settings },
     ],
   },
@@ -361,6 +364,7 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, desktopColl
   const { theme, setTheme } = useTheme();
 
   const { data: enabledFeatures } = useClinicFeatures();
+  const { data: supportUnread = 0 } = useSupportUnread();
   const [prefs, setPrefs] = useState<SidebarPrefs>(EMPTY_PREFS);
   const [editMode, setEditMode] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -601,6 +605,11 @@ export default function Sidebar({ mobileOpen = false, onMobileClose, desktopColl
                           >
                             <Icon size={17} strokeWidth={1.8} />
                             {label}
+                            {href === "/support" && supportUnread > 0 && (
+                              <span className="ml-auto rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                                {supportUnread}
+                              </span>
+                            )}
                           </Link>
                         );
                       })}

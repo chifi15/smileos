@@ -155,3 +155,23 @@ class PayPalEvent(Base):
     processed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class SupportMessage(UUIDMixin, Base):
+    """Mensaje del chat de soporte entre una clínica y el administrador de la plataforma."""
+    __tablename__ = "support_messages"
+
+    clinic_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("clinics.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    sender: Mapped[str] = mapped_column(String(10), nullable=False)  # "clinic" | "admin"
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)  # ayuda | peticion | problema | respuesta
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    read_by_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa.false())
+    read_by_clinic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa.false())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )

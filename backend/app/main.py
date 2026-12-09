@@ -142,7 +142,7 @@ async def health_check():
 
 
 # Routers
-from app.api.v1 import auth, patients, appointments, catalog, treatments, dashboard, photos, odontogram, finances, audit, costos, export, reports, calendar, whatsapp, billing, admin, booking  # noqa: E402
+from app.api.v1 import auth, patients, appointments, catalog, treatments, dashboard, photos, odontogram, finances, audit, costos, export, reports, calendar, whatsapp, billing, admin, booking, support  # noqa: E402
 from app.api.v1.odontogram import quote_router  # noqa: E402
 from app.api.v1.settings import settings_router, users_router  # noqa: E402
 from app.api.v1.rewards import router as rewards_router, levels_router  # noqa: E402
@@ -169,3 +169,5 @@ app.include_router(calendar.router, prefix="/api/v1")
 app.include_router(whatsapp.router, prefix="/api/v1")
 app.include_router(admin.router, prefix="/api/v1")
 app.include_router(booking.router, prefix="/api/v1")
+app.include_router(support.router, prefix="/api/v1")
+app.include_router(support.admin_router, prefix="/api/v1")

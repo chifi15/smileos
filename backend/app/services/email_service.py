@@ -178,3 +178,37 @@ def send_booking_notification_email(
     except Exception as e:
         logger.error(f"Error enviando notificación de reserva: {e}")
         return False
+
+
+KIND_LABELS = {"ayuda": "Ayuda", "peticion": "Petición", "problema": "Problema"}
+
+
+def send_support_notification_email(clinic_name: str, user_name: str, kind: str, body: str) -> bool:
+    """Avisa al administrador de la plataforma que una clínica escribió a soporte."""
+    import html as _html
+
+    settings = get_settings()
+    if not settings.support_notify_email or not settings.resend_api_key:
+        return False
+    resend.api_key = settings.resend_api_key
+    label = KIND_LABELS.get(kind, kind)
+    preview = _html.escape(body if len(body) <= 600 else body[:600] + "…").replace("\n", "<br>")
+    html = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto;">
+      <h2 style="color: #1e3a5f;">Nuevo mensaje de soporte</h2>
+      <p><strong>{_html.escape(clinic_name)}</strong> · {_html.escape(user_name)} · {label}</p>
+      <div style="background:#f3f4f6; border-radius:8px; padding:12px 16px; color:#111827;">{preview}</div>
+      <p style="color:#6b7280; font-size:13px;">Respóndele desde el panel de admin: {settings.frontend_url}/admin</p>
+    </div>
+    """
+    try:
+        resend.Emails.send({
+            "from": settings.resend_from,
+            "to": [settings.support_notify_email],
+            "subject": f"[{label}] {clinic_name} — soporte SmileOS",
+            "html": html,
+        })
+        return True
+    except Exception as e:  # el aviso es opcional: nunca debe romper el chat
+        logger.error(f"No se pudo enviar el aviso de soporte: {e}")
+        return False

@@ -1,4 +1,4 @@
-from app.models.clinic import Clinic, ClinicSettings, WorkingHours, ClinicHoliday, UserDayOff, ClinicPayment, PayPalEvent
+from app.models.clinic import Clinic, ClinicSettings, WorkingHours, ClinicHoliday, UserDayOff, ClinicPayment, PayPalEvent, SupportMessage
 from app.models.user import User, RefreshToken
 from app.models.patient import Patient
 from app.models.appointment import Appointment
@@ -20,6 +20,7 @@ __all__ = [
     "UserDayOff",
     "ClinicPayment",
     "PayPalEvent",
+    "SupportMessage",
     "User",
     "RefreshToken",
     "Patient",

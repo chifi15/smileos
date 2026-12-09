@@ -62,7 +62,7 @@ interface ClinicDetail {
 const PLAN_COLORS: Record<string, string> = {
   free: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
   pro: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  clinic: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
+  ultra: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
 };
 
 // ─── Secret Gate ──────────────────────────────────────────────────────────────
@@ -1401,6 +1401,152 @@ function CopiarSetupTab({
 
 // ─── Main Admin Page ──────────────────────────────────────────────────────────
 
+// ─── Soporte: bandeja de mensajes de las clínicas ─────────────────────────────
+
+interface SupportThread {
+  clinic_id: string; clinic_name: string; plan: string; last_at: string;
+  last_sender: string | null; last_body: string; unread: number;
+}
+interface SupportMsg {
+  id: string; sender: "clinic" | "admin"; kind: string; body: string; author: string | null; created_at: string | null;
+}
+
+const SUPPORT_KIND: Record<string, string> = { ayuda: "Ayuda", peticion: "Petición", problema: "Problema", respuesta: "" };
+
+function SupportInbox({ secret, onUnread }: { secret: string; onUnread: (n: number) => void }) {
+  const [threads, setThreads] = useState<SupportThread[]>([]);
+  const [active, setActive] = useState<SupportThread | null>(null);
+  const [msgs, setMsgs] = useState<SupportMsg[]>([]);
+  const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadThreads = useCallback(async () => {
+    try {
+      const { data } = await api(secret).get("/api/v1/admin/support/threads");
+      setThreads(data.data.threads);
+      onUnread(data.data.total_unread);
+    } catch {
+      setError("No se pudieron cargar los mensajes.");
+    }
+  }, [secret, onUnread]);
+
+  const loadMsgs = useCallback(async (clinicId: string) => {
+    const { data } = await api(secret).get(`/api/v1/admin/support/clinics/${clinicId}/messages`);
+    setMsgs(data.data);
+    await api(secret).post(`/api/v1/admin/support/clinics/${clinicId}/read`);
+  }, [secret]);
+
+  useEffect(() => {
+    loadThreads();
+    const t = setInterval(loadThreads, 30_000);
+    return () => clearInterval(t);
+  }, [loadThreads]);
+
+  useEffect(() => {
+    if (!active) return;
+    loadMsgs(active.clinic_id).then(loadThreads);
+    const t = setInterval(() => loadMsgs(active.clinic_id), 15_000);
+    return () => clearInterval(t);
+  }, [active, loadMsgs, loadThreads]);
+
+  async function sendReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!active || !reply.trim()) return;
+    setSending(true);
+    try {
+      await api(secret).post(`/api/v1/admin/support/clinics/${active.clinic_id}/messages`, { body: reply.trim() });
+      setReply("");
+      await loadMsgs(active.clinic_id);
+      await loadThreads();
+    } catch {
+      setError("No se pudo enviar la respuesta.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="mb-6 grid min-h-[360px] grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800 md:grid-cols-[280px_1fr]">
+      <div className="max-h-[480px] overflow-y-auto border-b border-slate-100 dark:border-gray-700 md:border-b-0 md:border-r">
+        {threads.length === 0 ? (
+          <p className="p-4 text-sm text-slate-400">Todavía no hay mensajes de clínicas.</p>
+        ) : (
+          threads.map((t) => (
+            <button
+              key={t.clinic_id}
+              onClick={() => setActive(t)}
+              className={`block w-full border-b border-slate-50 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:border-gray-700 dark:hover:bg-gray-700/50 ${
+                active?.clinic_id === t.clinic_id ? "bg-violet-50 dark:bg-gray-700/60" : ""
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-sm font-semibold text-slate-800 dark:text-white">{t.clinic_name}</span>
+                {t.unread > 0 && (
+                  <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{t.unread}</span>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-gray-400">
+                {t.last_sender === "admin" ? "Tú: " : ""}{t.last_body}
+              </p>
+              <p className="mt-0.5 text-[10px] text-slate-400">{formatDistanceToNow(parseISO(t.last_at), { addSuffix: true, locale: es })}</p>
+            </button>
+          ))
+        )}
+      </div>
+
+      <div className="flex max-h-[480px] flex-col">
+        {!active ? (
+          <div className="flex flex-1 items-center justify-center p-6 text-sm text-slate-400">Elige una conversación.</div>
+        ) : (
+          <>
+            <div className="border-b border-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 dark:border-gray-700 dark:text-white">
+              {active.clinic_name} <PlanBadge plan={active.plan} />
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto p-4">
+              {msgs.map((m) => (
+                <div key={m.id} className={`flex ${m.sender === "admin" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
+                    m.sender === "admin" ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-800 dark:bg-gray-700 dark:text-gray-100"
+                  }`}>
+                    <div className={`mb-0.5 text-[10px] font-semibold uppercase ${m.sender === "admin" ? "text-white/70" : "text-slate-400"}`}>
+                      {m.sender === "admin" ? "Tú" : [m.author, SUPPORT_KIND[m.kind]].filter(Boolean).join(" · ")}
+                    </div>
+                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    {m.created_at && (
+                      <div className={`mt-1 text-[10px] ${m.sender === "admin" ? "text-white/60" : "text-slate-400"}`}>
+                        {format(parseISO(m.created_at), "d MMM, h:mm a", { locale: es })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={sendReply} className="flex gap-2 border-t border-slate-100 p-3 dark:border-gray-700">
+              <textarea
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                rows={2}
+                maxLength={2000}
+                placeholder="Escribe tu respuesta…"
+                className="flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-100 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              />
+              <button
+                type="submit"
+                disabled={sending || !reply.trim()}
+                className="self-end rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+              >
+                Responder
+              </button>
+            </form>
+          </>
+        )}
+        {error && <p className="px-4 pb-2 text-xs text-red-500">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [secret, setSecret] = useState<string | null>(
     typeof window !== "undefined" ? sessionStorage.getItem("admin_secret") : null
@@ -1410,6 +1556,18 @@ export default function AdminPage() {
   const [selected, setSelected] = useState<ClinicRow | null>(null);
   const [search, setSearch] = useState("");
   const [sentryMsg, setSentryMsg] = useState<string | null>(null);
+  const [showInbox, setShowInbox] = useState(false);
+  const [supportUnread, setSupportUnread] = useState(0);
+
+  // Contador de mensajes sin leer (también con la bandeja cerrada)
+  useEffect(() => {
+    if (!secret) return;
+    const check = () =>
+      api(secret).get("/api/v1/admin/support/unread").then((r) => setSupportUnread(r.data.data.unread)).catch(() => {});
+    check();
+    const t = setInterval(check, 60_000);
+    return () => clearInterval(t);
+  }, [secret]);
 
   // Provoca un error a propósito en el servidor para comprobar que Sentry recibe el aviso
   async function testSentry(s: string) {
@@ -1486,6 +1644,15 @@ export default function AdminPage() {
               <span className="text-sm font-medium text-slate-700 dark:text-gray-300">{clinics.length} clínicas</span>
             </div>
             <button
+              onClick={() => setShowInbox((v) => !v)}
+              className="relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+            >
+              Mensajes
+              {supportUnread > 0 && (
+                <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{supportUnread}</span>
+              )}
+            </button>
+            <button
               onClick={() => loadClinics(secret)}
               disabled={loading}
               className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-gray-700 transition-colors"
@@ -1518,6 +1685,7 @@ export default function AdminPage() {
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-6 py-6">
+        {showInbox && <SupportInbox secret={secret} onUnread={setSupportUnread} />}
         {/* Search */}
         <div className="mb-4">
           <input
