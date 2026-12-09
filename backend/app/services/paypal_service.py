@@ -53,6 +53,20 @@ async def get_subscription(subscription_id: str) -> dict:
     return r.json()
 
 
+async def get_sale(sale_id: str) -> dict:
+    """Detalle de un cobro (monto y suscripción a la que pertenece), consultado a PayPal."""
+    cfg = get_settings()
+    async with httpx.AsyncClient(timeout=15) as client:
+        token = await _token(client)
+        r = await client.get(
+            f"{cfg.paypal_api_base}/v1/payments/sale/{sale_id}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    if r.status_code != 200:
+        raise PayPalError("PayPal no reconoce ese cobro.")
+    return r.json()
+
+
 async def verify_webhook(headers: dict, event: dict) -> bool:
     """Confirma con PayPal que el aviso es auténtico (firma verificada por ellos)."""
     cfg = get_settings()
@@ -139,11 +153,40 @@ ACTIVATING = {"BILLING.SUBSCRIPTION.ACTIVATED", "BILLING.SUBSCRIPTION.RE-ACTIVAT
               "BILLING.SUBSCRIPTION.RENEWED", "PAYMENT.SALE.COMPLETED"}
 ENDING = {"BILLING.SUBSCRIPTION.SUSPENDED", "BILLING.SUBSCRIPTION.EXPIRED"}
 CANCELLING = {"BILLING.SUBSCRIPTION.CANCELLED"}
+REFUNDING = {"PAYMENT.SALE.REFUNDED", "PAYMENT.SALE.REVERSED"}  # reembolso o contracargo
+
+
+def _amount(value) -> float:
+    try:
+        return float((value or {}).get("total") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+async def _handle_refund(db: AsyncSession, event: dict) -> str:
+    """Reembolso total o contracargo: la clínica pierde el plan ya. Un reembolso parcial no lo toca."""
+    resource = event.get("resource") or {}
+    sale_id = resource.get("sale_id") or resource.get("id")
+    if not sale_id:
+        return "ignorado"
+    sale = await get_sale(sale_id)
+    sub_id = sale.get("billing_agreement_id")
+    if not sub_id:
+        return "ignorado"  # no es un cobro de suscripción
+    clinic = await db.scalar(select(Clinic).where(Clinic.paypal_subscription_id == sub_id))
+    if clinic is None:
+        return "clinica_desconocida"
+    if event.get("event_type") == "PAYMENT.SALE.REFUNDED" and _amount(resource.get("amount")) < _amount(sale.get("amount")):
+        return "reembolso_parcial"
+    clinic.plan_expires_at = datetime.now(timezone.utc)
+    return "reembolsado"
 
 
 async def handle_event(db: AsyncSession, event: dict) -> str:
     """Aplica un aviso ya verificado. Siempre consulta a PayPal el estado real de la suscripción."""
     etype = event.get("event_type", "")
+    if etype in REFUNDING:
+        return await _handle_refund(db, event)
     if etype not in ACTIVATING | ENDING | CANCELLING:
         return "ignorado"  # cualquier otro evento de PayPal no nos interesa
     resource = event.get("resource") or {}

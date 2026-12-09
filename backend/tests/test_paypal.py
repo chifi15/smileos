@@ -19,6 +19,7 @@ def paypal(monkeypatch):
 
     class Fake:
         subs: dict = {}
+        sales: dict = {}
         calls = 0
         signature_ok = True
 
@@ -28,11 +29,19 @@ def paypal(monkeypatch):
             raise paypal_service.PayPalError("PayPal no reconoce esa suscripción.")
         return Fake.subs[sub_id]
 
+    async def fake_sale(sale_id):
+        Fake.calls += 1
+        if sale_id not in Fake.sales:
+            raise paypal_service.PayPalError("PayPal no reconoce ese cobro.")
+        return Fake.sales[sale_id]
+
     async def fake_verify(headers, event):
         return Fake.signature_ok
 
     monkeypatch.setattr(paypal_service, "get_subscription", fake_get)
+    monkeypatch.setattr(paypal_service, "get_sale", fake_sale)
     monkeypatch.setattr(paypal_service, "verify_webhook", fake_verify)
+    Fake.sales = {}
     Fake.subs, Fake.calls, Fake.signature_ok = {}, 0, True
     return Fake
 
@@ -160,3 +169,43 @@ def test_webhook_de_otros_eventos_se_ignora_sin_consultar(client, clinic, paypal
         "id": "WH-OTRO-1", "event_type": "CHECKOUT.ORDER.APPROVED", "resource": {"id": "ORDER-123"}})
     assert r.status_code == 200 and r.json()["data"] == "ignorado"
     assert paypal.calls == antes
+
+
+def _refund_event(sale_id, total, event_type="PAYMENT.SALE.REFUNDED"):
+    return {"id": "WH-" + uuid.uuid4().hex[:12], "event_type": event_type,
+            "resource": {"id": "REF-1", "sale_id": sale_id, "amount": {"total": total, "currency": "USD"}}}
+
+
+def _paid_clinic(clinic, paypal):
+    sid, sub = _sub(clinic)
+    paypal.subs[sid] = sub
+    clinic.post("/billing/paypal/confirm", json={"subscription_id": sid})
+    paypal.sales["SALE-1"] = {"id": "SALE-1", "billing_agreement_id": sid, "amount": {"total": "29.00"}}
+    return sid
+
+
+def test_reembolso_total_quita_el_plan_de_inmediato(client, clinic, paypal):
+    _paid_clinic(clinic, paypal)
+    r = client.post("/api/v1/billing/paypal/webhook", json=_refund_event("SALE-1", "29.00"))
+    assert r.status_code == 200 and r.json()["data"] == "reembolsado"
+    p = _plan(clinic)
+    assert p["plan"] == "free" and p["is_expired"]
+
+
+def test_reembolso_parcial_no_toca_el_plan(client, clinic, paypal):
+    _paid_clinic(clinic, paypal)
+    r = client.post("/api/v1/billing/paypal/webhook", json=_refund_event("SALE-1", "10.00"))
+    assert r.json()["data"] == "reembolso_parcial"
+    assert _plan(clinic)["plan"] == "pro" and not _plan(clinic)["is_expired"]
+
+
+def test_contracargo_quita_el_plan(client, clinic, paypal):
+    _paid_clinic(clinic, paypal)
+    r = client.post("/api/v1/billing/paypal/webhook", json=_refund_event("SALE-1", "29.00", "PAYMENT.SALE.REVERSED"))
+    assert r.json()["data"] == "reembolsado" and _plan(clinic)["plan"] == "free"
+
+
+def test_reembolso_de_cobro_que_no_es_de_suscripcion_se_ignora(client, clinic, paypal):
+    paypal.sales["SALE-X"] = {"id": "SALE-X", "amount": {"total": "5.00"}}
+    r = client.post("/api/v1/billing/paypal/webhook", json=_refund_event("SALE-X", "5.00"))
+    assert r.json()["data"] == "ignorado"
