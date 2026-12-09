@@ -298,7 +298,7 @@ function PlanTab({
   const [saved, setSaved] = useState(false);
 
   const plans = [
-    { key: "free", label: "Free", sub: "30 pacientes", color: "border-slate-300 dark:border-gray-600" },
+    { key: "free", label: "Free", sub: "50 pacientes", color: "border-slate-300 dark:border-gray-600" },
     { key: "pro", label: "Pro", sub: "Ilimitado · $29/mes", color: "border-blue-400" },
     { key: "ultra", label: "Ultra", sub: "Ilimitado · $59/mes", color: "border-violet-500" },
   ];

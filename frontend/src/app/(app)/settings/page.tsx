@@ -72,7 +72,7 @@ const PLAN_DETAILS = [
     name: "Free",
     price: 0,
     features: [
-      "Hasta 30 pacientes activos",
+      "Hasta 50 pacientes activos",
       "Citas y calendario",
       "Sincronización con Google Calendar",
       "Odontograma",

@@ -210,7 +210,7 @@ export default function LandingPage() {
                 Ver qué incluye →
               </a>
             </div>
-            <p className="mt-4 text-sm text-slate-500 dark:text-gray-400">Sin tarjeta de crédito. Hasta 30 pacientes gratis.</p>
+            <p className="mt-4 text-sm text-slate-500 dark:text-gray-400">Sin tarjeta de crédito. Hasta 50 pacientes gratis.</p>
           </div>
           <div className="relative">
             <AgendaMock />
@@ -296,7 +296,7 @@ export default function LandingPage() {
               <p className="mt-2 text-4xl font-extrabold text-[#1e3a5f] dark:text-white">$0</p>
               <p className="text-sm text-slate-500 dark:text-gray-400">para siempre</p>
               <ul className="mt-6 space-y-2.5 text-sm text-slate-700 dark:text-gray-200">
-                {["Hasta 30 pacientes activos", "Agenda y expedientes", "Odontograma y planes de tratamiento", "Costos, finanzas e inventario"].map((t) => (
+                {["Hasta 50 pacientes activos", "Agenda y expedientes", "Odontograma y planes de tratamiento", "Costos, finanzas e inventario"].map((t) => (
                   <li key={t} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />{t}</li>
                 ))}
               </ul>

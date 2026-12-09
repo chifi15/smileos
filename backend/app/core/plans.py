@@ -8,7 +8,7 @@ class PlanConfig(TypedDict):
 
 
 PLANS: dict[str, PlanConfig] = {
-    "free": {"name": "Free", "patient_limit": 30, "price_usd": 0},
+    "free": {"name": "Free", "patient_limit": 50, "price_usd": 0},
     "pro": {"name": "Pro", "patient_limit": None, "price_usd": 29},
     "ultra": {"name": "Ultra", "patient_limit": None, "price_usd": 59},
 }
