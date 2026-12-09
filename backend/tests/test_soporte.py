@@ -74,3 +74,63 @@ def test_limite_de_mensajes_por_hora(clinic):
     for i in range(20):
         assert clinic.post("/support/messages", json={"kind": "ayuda", "body": f"m{i}"}).status_code == 201
     assert clinic.post("/support/messages", json={"kind": "ayuda", "body": "uno más"}).status_code == 429
+
+
+# ─── Asistente de ayuda con IA (se simula a Gemini: sin red) ──────────────────
+
+@pytest.fixture()
+def ia(monkeypatch):
+    from app.api.v1 import support
+    from app.services import help_ai_service
+
+    support.ai_guard._fails.clear()
+    llamadas = []
+
+    async def fake_answer(messages):
+        llamadas.append(messages)
+        return "Ve a Configuración → Usuarios."
+
+    monkeypatch.setattr(help_ai_service, "answer", fake_answer)
+    return llamadas
+
+
+def test_el_asistente_responde_y_recibe_solo_la_conversacion(clinic, ia):
+    r = clinic.post("/support/ai", json={"messages": [{"role": "user", "content": "¿Cómo agrego un usuario?"}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["answer"].startswith("Ve a Configuración")
+    assert ia == [[{"role": "user", "content": "¿Cómo agrego un usuario?"}]]
+
+
+def test_el_asistente_exige_sesion_y_mensajes_validos(client, clinic, ia):
+    assert client.post("/api/v1/support/ai", json={"messages": [{"role": "user", "content": "hola"}]}).status_code in (401, 403)
+    assert clinic.post("/support/ai", json={"messages": []}).status_code == 422
+    assert clinic.post("/support/ai", json={"messages": [{"role": "system", "content": "x"}]}).status_code == 422
+    assert clinic.post("/support/ai", json={"messages": [{"role": "user", "content": "x" * 1501}]}).status_code == 422
+
+
+def test_el_asistente_tiene_limite_de_preguntas_por_clinica(make_clinic, ia):
+    a, b = make_clinic("IA A"), make_clinic("IA B")
+    for _ in range(30):
+        assert a.post("/support/ai", json={"messages": [{"role": "user", "content": "hola"}]}).status_code == 200
+    assert a.post("/support/ai", json={"messages": [{"role": "user", "content": "hola"}]}).status_code == 429
+    assert b.post("/support/ai", json={"messages": [{"role": "user", "content": "hola"}]}).status_code == 200
+
+
+def test_prepara_la_conversacion_para_gemini():
+    from app.core.exceptions import ValidationError
+    from app.services import help_ai_service as h
+
+    out = h._clean([
+        {"role": "assistant", "content": "Hola, ¿en qué te ayudo?"},
+        {"role": "user", "content": "¿Qué es la utilidad real?"},
+    ])
+    assert out[0]["role"] == "user" and len(out) == 1  # no puede empezar con el asistente
+    with pytest.raises(ValidationError):
+        h._clean([{"role": "user", "content": "hola"}, {"role": "assistant", "content": "ok"}])
+
+
+def test_la_guia_describe_los_planes_vigentes():
+    from app.services import help_ai_service as h
+
+    assert "Pro ($29" in h.GUIDE and "Ultra ($59" in h.GUIDE and "50 pacientes" in h.GUIDE
+    assert "Clinic" not in h.GUIDE

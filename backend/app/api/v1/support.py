@@ -15,20 +15,31 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.admin import AdminAuth
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser
+from app.core.rate_limit import FailureGuard, TooManyAttemptsError
 from app.models.clinic import Clinic, SupportMessage
 from app.models.user import User
-from app.services import email_service
+from app.services import email_service, help_ai_service
 
 router = APIRouter(prefix="/support", tags=["Soporte"])
 admin_router = APIRouter(prefix="/admin/support", tags=["Admin"], dependencies=[AdminAuth])
 
 MAX_PER_HOUR = 20  # freno contra spam o un bucle por error
+ai_guard = FailureGuard(max_failures=30, window_seconds=3600)  # preguntas al asistente por clínica y hora
 LIST_LIMIT = 300
 
 
 class ClinicMessageIn(BaseModel):
     kind: Literal["ayuda", "peticion", "problema"] = "ayuda"
     body: str = Field(min_length=1, max_length=2000)
+
+
+class AiTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=1500)
+
+
+class AiAsk(BaseModel):
+    messages: list[AiTurn] = Field(min_length=1, max_length=30)
 
 
 class AdminMessageIn(BaseModel):
@@ -122,6 +133,17 @@ async def mark_read(user: CurrentUser, db: Annotated[AsyncSession, Depends(get_d
     )
     await db.commit()
     return {"success": True, "data": {"unread": 0}}
+
+
+@router.post("/ai")
+async def ask_assistant(body: AiAsk, user: CurrentUser):
+    """Asistente de ayuda con IA. No recibe ni usa datos de la clínica, solo la conversación de ayuda."""
+    key = str(user.clinic_id)
+    if ai_guard.retry_after(key):
+        raise TooManyAttemptsError("Hiciste muchas preguntas seguidas. Espera un rato o escribe a soporte.")
+    ai_guard.fail(key)  # cuenta esta pregunta dentro de la ventana
+    text = await help_ai_service.answer([t.model_dump() for t in body.messages])
+    return {"success": True, "data": {"answer": text}}
 
 
 # ─── Lado del administrador de la plataforma ──────────────────────────────────

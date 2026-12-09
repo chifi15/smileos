@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { LifeBuoy, Lightbulb, Bug, Send } from "lucide-react";
+import { LifeBuoy, Lightbulb, Bug, Send, Bot, MessageCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import Spinner from "@/components/ui/Spinner";
+import AssistantChat from "@/components/support/AssistantChat";
 import {
-  useSupportMessages, useSendSupportMessage, useMarkSupportRead,
+  useSupportMessages, useSendSupportMessage, useMarkSupportRead, useSupportUnread,
   type SupportKind, type SupportMessage,
 } from "@/hooks/useSupport";
 
@@ -44,7 +45,7 @@ function Bubble({ m }: { m: SupportMessage }) {
   );
 }
 
-export default function SupportPage() {
+function SupportChat() {
   const { data: messages, isLoading } = useSupportMessages();
   const send = useSendSupportMessage();
   const markRead = useMarkSupportRead();
@@ -83,15 +84,12 @@ export default function SupportPage() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
-      <div className="mb-4">
-        <h1 className="text-xl font-bold text-slate-800 dark:text-white">Soporte y sugerencias</h1>
-        <p className="text-sm text-slate-500 dark:text-gray-400">
-          Escríbenos si necesitas ayuda, quieres un cambio en tu clínica o una función nueva. Te respondemos aquí mismo.
-        </p>
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <p className="mb-3 text-sm text-slate-500 dark:text-gray-400">
+        Escríbenos si necesitas ayuda, quieres un cambio en tu clínica o una función nueva. Te respondemos aquí mismo.
+      </p>
 
-      <div className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         {isLoading ? (
           <div className="flex h-full items-center justify-center"><Spinner /></div>
         ) : !messages?.length ? (
@@ -144,6 +142,50 @@ export default function SupportPage() {
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+export default function SupportPage() {
+  const [tab, setTab] = useState<"asistente" | "soporte">("asistente");
+  const { data: unread = 0 } = useSupportUnread();
+
+  const tabs = [
+    { key: "asistente" as const, label: "Asistente con IA", icon: Bot },
+    { key: "soporte" as const, label: "Hablar con soporte", icon: MessageCircle },
+  ];
+
+  return (
+    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
+      <div className="mb-3">
+        <h1 className="text-xl font-bold text-slate-800 dark:text-white">Ayuda y soporte</h1>
+        <p className="text-sm text-slate-500 dark:text-gray-400">
+          Pregunta al asistente cómo usar smileos, o escríbenos para pedir ayuda, un cambio o una función nueva.
+        </p>
+      </div>
+
+      <div className="mb-3 flex gap-1 border-b border-slate-200 dark:border-gray-700">
+        {tabs.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+              tab === key
+                ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"
+            }`}
+          >
+            <Icon size={15} /> {label}
+            {key === "soporte" && unread > 0 && (
+              <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{unread}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col">
+        {tab === "asistente" ? <AssistantChat onContactSupport={() => setTab("soporte")} /> : <SupportChat />}
+      </div>
     </div>
   );
 }
