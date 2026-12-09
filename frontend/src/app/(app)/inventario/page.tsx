@@ -735,15 +735,6 @@ function InventarioContent() {
         })}
       </div>
 
-      {linkedCount === 0 && (
-        <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-800/30 bg-amber-50 dark:bg-amber-900/20 px-4 py-3">
-          <Link2 size={16} className="text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-          <div className="text-sm text-amber-800 dark:text-amber-400">
-            <span className="font-semibold">El descuento automático no está configurado.</span>{" "}
-            Ve a{" "}<Link href="/settings" className="underline font-medium">Configuración → Catálogo de Procedimientos</Link>{" "}y vincula cada procedimiento con su tratamiento de Costos Operativos.
-          </div>
-        </div>
-      )}
 
       <div className="mb-4 flex flex-col gap-3">
         <div className="relative">
