@@ -40,7 +40,7 @@ async def _check_patient_limit(db: AsyncSession, clinic_id: uuid.UUID) -> None:
     if (count or 0) >= limit:
         raise ValidationError(
             f"Has alcanzado el límite de {limit} pacientes del plan Free. "
-            "Actualiza a Pro o Clinic para agregar más."
+            "Actualiza a Pro o Ultra para agregar más."
         )
 
 
