@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { LifeBuoy, Lightbulb, Bug, Send, Bot, MessageCircle } from "lucide-react";
+import { LifeBuoy, Lightbulb, Bug, Send, Bot, MessageCircle, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import Spinner from "@/components/ui/Spinner";
 import AssistantChat from "@/components/support/AssistantChat";
 import {
-  useSupportMessages, useSendSupportMessage, useMarkSupportRead, useSupportUnread,
+  useSupportMessages, useSendSupportMessage, useMarkSupportRead, useSupportUnread, useClearSupportConversation,
   type SupportKind, type SupportMessage,
 } from "@/hooks/useSupport";
 
@@ -49,6 +49,8 @@ function SupportChat() {
   const { data: messages, isLoading } = useSupportMessages();
   const send = useSendSupportMessage();
   const markRead = useMarkSupportRead();
+  const clear = useClearSupportConversation();
+  const [confirmClear, setConfirmClear] = useState(false);
   const [kind, setKind] = useState<SupportKind>("ayuda");
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -85,9 +87,36 @@ function SupportChat() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="mb-3 text-sm text-slate-500 dark:text-gray-400">
-        Escríbenos si necesitas ayuda, quieres un cambio en tu clínica o una función nueva. Te respondemos aquí mismo.
-      </p>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <p className="text-sm text-slate-500 dark:text-gray-400">
+          Escríbenos si necesitas ayuda, quieres un cambio en tu clínica o una función nueva. Te respondemos aquí mismo.
+        </p>
+        {!!messages?.length && (
+          confirmClear ? (
+            <div className="flex shrink-0 items-center gap-2 text-xs">
+              <span className="text-slate-500 dark:text-gray-400">¿Borrar la conversación?</span>
+              <button
+                onClick={() => clear.mutate(undefined, { onSettled: () => setConfirmClear(false) })}
+                disabled={clear.isPending}
+                className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                Sí, borrar
+              </button>
+              <button onClick={() => setConfirmClear(false)} className="text-slate-500 hover:underline dark:text-gray-400">
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmClear(true)}
+              className="flex shrink-0 items-center gap-1 text-xs text-slate-400 hover:text-red-500"
+              title="Quita esta conversación de tu pantalla. Podrás escribir de nuevo cuando quieras."
+            >
+              <Trash2 size={13} /> Borrar conversación
+            </button>
+          )
+        )}
+      </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
         {isLoading ? (

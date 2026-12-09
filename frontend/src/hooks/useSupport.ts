@@ -57,6 +57,19 @@ export function useMarkSupportRead() {
   });
 }
 
+export function useClearSupportConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.post("/api/v1/support/clear");
+    },
+    onSuccess: () => {
+      qc.setQueryData(["support-messages"], []);
+      qc.setQueryData(["support-unread"], 0);
+    },
+  });
+}
+
 export interface AiTurn {
   role: "user" | "assistant";
   content: string;

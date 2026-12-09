@@ -57,11 +57,16 @@ def _row(m: SupportMessage, author: str | None = None) -> dict:
     }
 
 
-async def _messages(db: AsyncSession, clinic_id: uuid.UUID) -> list[dict]:
-    rows = (await db.execute(
+async def _messages(db: AsyncSession, clinic_id: uuid.UUID, only_visible_to_clinic: bool = False) -> list[dict]:
+    q = (
         select(SupportMessage, User.full_name)
         .outerjoin(User, User.id == SupportMessage.user_id)
         .where(SupportMessage.clinic_id == clinic_id)
+    )
+    if only_visible_to_clinic:
+        q = q.where(SupportMessage.hidden_by_clinic.is_(False))
+    rows = (await db.execute(
+        q
         .order_by(SupportMessage.created_at.desc())
         .limit(LIST_LIMIT)
     )).all()
@@ -72,7 +77,7 @@ async def _messages(db: AsyncSession, clinic_id: uuid.UUID) -> list[dict]:
 
 @router.get("/messages")
 async def list_messages(user: CurrentUser, db: Annotated[AsyncSession, Depends(get_db)]):
-    return {"success": True, "data": await _messages(db, user.clinic_id)}
+    return {"success": True, "data": await _messages(db, user.clinic_id, only_visible_to_clinic=True)}
 
 
 @router.post("/messages", status_code=201)
@@ -110,6 +115,18 @@ async def send_message(
         clinic.name if clinic else "Clínica", user.full_name, body.kind, text,
     )
     return {"success": True, "data": _row(msg, user.full_name)}
+
+
+@router.post("/clear")
+async def clear_conversation(user: CurrentUser, db: Annotated[AsyncSession, Depends(get_db)]):
+    """La clínica quita la conversación de su pantalla. El administrador conserva el historial."""
+    await db.execute(
+        update(SupportMessage)
+        .where(SupportMessage.clinic_id == user.clinic_id)
+        .values(hidden_by_clinic=True, read_by_clinic=True)
+    )
+    await db.commit()
+    return {"success": True, "data": True}
 
 
 @router.get("/unread")

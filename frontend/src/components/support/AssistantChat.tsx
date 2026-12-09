@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Send, MessageCircle } from "lucide-react";
+import { Bot, Send, MessageCircle, RotateCcw } from "lucide-react";
 import { useAskAssistant, type AiTurn } from "@/hooks/useSupport";
 
 const SUGGESTIONS = [
@@ -106,9 +106,19 @@ export default function AssistantChat({ onContactSupport }: { onContactSupport: 
 
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-gray-500">
         <span>Las respuestas las genera una IA y pueden tener errores. No escribas datos de pacientes.</span>
-        <button onClick={onContactSupport} className="flex shrink-0 items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400">
-          <MessageCircle size={13} /> Hablar con soporte
-        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          {turns.length > 0 && (
+            <button
+              onClick={() => { setTurns([]); setError(null); }}
+              className="flex items-center gap-1 text-slate-500 hover:text-slate-700 dark:text-gray-400 dark:hover:text-gray-200"
+            >
+              <RotateCcw size={13} /> Nueva conversación
+            </button>
+          )}
+          <button onClick={onContactSupport} className="flex items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400">
+            <MessageCircle size={13} /> Hablar con soporte
+          </button>
+        </div>
       </div>
 
       <form

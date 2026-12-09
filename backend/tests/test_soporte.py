@@ -134,3 +134,25 @@ def test_la_guia_describe_los_planes_vigentes():
 
     assert "Pro ($29" in h.GUIDE and "Ultra ($59" in h.GUIDE and "50 pacientes" in h.GUIDE
     assert "Clinic" not in h.GUIDE
+
+
+def test_la_clinica_borra_su_conversacion_pero_el_admin_la_conserva(client, make_clinic):
+    c = make_clinic("Borra")
+    other = make_clinic("Otra")
+    c.post("/support/messages", json={"kind": "ayuda", "body": "primer mensaje"})
+    client.post(f"/api/v1/admin/support/clinics/{c.clinic_id}/messages", json={"body": "respuesta"}, headers=ADMIN)
+    other.post("/support/messages", json={"kind": "ayuda", "body": "de otra clínica"})
+
+    assert c.post("/support/clear").status_code == 200
+    assert c.get("/support/messages").json()["data"] == []
+    assert c.get("/support/unread").json()["data"]["unread"] == 0
+    # el administrador sigue viendo todo el historial
+    historial = client.get(f"/api/v1/admin/support/clinics/{c.clinic_id}/messages", headers=ADMIN).json()["data"]
+    assert [m["body"] for m in historial] == ["primer mensaje", "respuesta"]
+    # no toca la conversación de otra clínica
+    assert len(other.get("/support/messages").json()["data"]) == 1
+
+    # si vuelve a escribir, solo ve lo nuevo
+    c.post("/support/messages", json={"kind": "ayuda", "body": "otra duda"})
+    assert [m["body"] for m in c.get("/support/messages").json()["data"]] == ["otra duda"]
+    assert len(client.get(f"/api/v1/admin/support/clinics/{c.clinic_id}/messages", headers=ADMIN).json()["data"]) == 3
