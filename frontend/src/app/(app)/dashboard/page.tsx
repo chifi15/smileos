@@ -98,7 +98,7 @@ function MonthlyPatientsModal({
   onClose: () => void;
 }) {
   useCloseOnEscape(onClose);
-  const title = mode === "atenciones" ? "Atenciones del mes" : "Pacientes únicos del mes";
+  const title = mode === "atenciones" ? "Consultas realizadas este mes" : "Pacientes atendidos este mes";
 
   const displayRows = useMemo(() => {
     if (!rows) return [];
@@ -192,9 +192,9 @@ function MonthlyPatientsModal({
 type MonthTab = "nuevos" | "regresaron" | "varias_veces";
 
 const MONTH_TAB_META: Record<MonthTab, { label: string; empty: string }> = {
-  nuevos: { label: "Nuevos", empty: "Sin pacientes nuevos este mes" },
-  regresaron: { label: "Regresaron", empty: "Ningún paciente regresó este mes" },
-  varias_veces: { label: "Varias veces", empty: "Ningún paciente vino más de una vez este mes" },
+  nuevos: { label: "Primera vez", empty: "Sin pacientes nuevos este mes" },
+  regresaron: { label: "Volvieron", empty: "Ningún paciente regresó este mes" },
+  varias_veces: { label: "2 o más visitas", empty: "Ningún paciente vino más de una vez este mes" },
 };
 
 function fmtDay(iso: string) {
@@ -415,37 +415,38 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
             <StatCard
               icon={Calendar}
-              label="Citas hoy"
+              label="Citas de hoy"
               value={stats.today.total}
+              sub="Pacientes agendados para hoy"
               color="bg-blue-50 text-blue-600"
             />
             <StatCard
               icon={CalendarDays}
-              label="Atenciones del mes"
+              label="Consultas realizadas este mes"
               value={stats.monthly.total_citas_mes}
-              sub="Ingresos registrados (con repetidos)"
+              sub="Cuenta cada visita, aunque el paciente venga varias veces"
               color="bg-violet-50 text-violet-600"
               onClick={() => setMonthlyModal("atenciones")}
             />
             <StatCard
               icon={UserCheck}
-              label="Pacientes únicos del mes"
+              label="Pacientes atendidos este mes"
               value={stats.monthly.pacientes_unicos_mes}
-              sub="Sin contar visitas repetidas"
+              sub="Cada paciente cuenta una sola vez"
               color="bg-teal-50 text-teal-600"
               onClick={() => setMonthlyModal("unicos")}
             />
             <StatCard
               icon={Repeat2}
-              label="Pacientes que regresaron"
+              label="Pacientes que volvieron"
               value={stats.monthly.pacientes_regresaron_mes}
-              sub="Vinieron este mes y ya habían venido antes"
+              sub="Vinieron este mes y ya se habían atendido antes"
               color="bg-indigo-50 text-indigo-600"
               onClick={() => setMonthTab("regresaron")}
             />
             <StatCard
               icon={UserPlus}
-              label="Pacientes nuevos"
+              label="Pacientes de primera vez"
               value={stats.monthly.pacientes_nuevos_mes}
               sub="Su primera visita fue este mes"
               color="bg-emerald-50 text-emerald-600"
@@ -453,9 +454,9 @@ export default function DashboardPage() {
             />
             <StatCard
               icon={Users}
-              label="Vinieron varias veces"
+              label="Pacientes con 2 o más visitas"
               value={stats.monthly.pacientes_varias_veces_mes}
-              sub="2 o más días distintos este mes"
+              sub="Vinieron en 2 o más días distintos este mes"
               color="bg-amber-50 text-amber-600"
               onClick={() => setMonthTab("varias_veces")}
             />
