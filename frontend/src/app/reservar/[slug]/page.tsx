@@ -85,6 +85,11 @@ export default function BookingPage() {
   const [name,        setName]        = useState("");
   const [phone,       setPhone]       = useState("");
   const [countryCode, setCountryCode] = useState("+505");
+  const [customCode, setCustomCode]   = useState("");
+  // Código efectivo: el elegido o el personalizado ("Otro"), siempre como +dígitos
+  const effectiveCode = countryCode === "other"
+    ? (customCode.replace(/\D/g, "") ? `+${customCode.replace(/\D/g, "")}` : "")
+    : countryCode;
   const [apptType,    setApptType]    = useState("primera_consulta");
   const [reason,      setReason]      = useState("");
   const [submitting,  setSubmitting]  = useState(false);
@@ -191,6 +196,7 @@ export default function BookingPage() {
     setName("");
     setPhone("");
     setCountryCode("+505");
+    setCustomCode("");
     setApptType("primera_consulta");
     setReason("");
     setSubmitError("");
@@ -205,6 +211,10 @@ export default function BookingPage() {
       setSubmitError("Escribe al menos un nombre y un apellido.");
       return;
     }
+    if (!effectiveCode) {
+      setSubmitError("Escribe el código de país de tu teléfono.");
+      return;
+    }
     if (phone.replace(/\D/g, "").length < 7) {
       setSubmitError("Escribe un número de teléfono válido.");
       return;
@@ -214,7 +224,7 @@ export default function BookingPage() {
     try {
       const r = await http.post(`/api/v1/booking/${slug}/request`, {
         date: selectedDate, time: selectedSlot,
-        guest_name: name.trim(), guest_phone: phone.trim() ? countryCode + phone.trim() : "",
+        guest_name: name.trim(), guest_phone: phone.trim() ? effectiveCode + phone.trim() : "",
         appointment_type: apptType, reason: reason.trim(),
         dentist_id: selectedDentist?.id ?? null,
       });
@@ -388,7 +398,26 @@ export default function BookingPage() {
                         {c.flag} {c.code}
                       </option>
                     ))}
+                    <option value="other" className={dark ? "bg-gray-800 text-white" : "bg-white text-slate-800"}>
+                      🌎 Otro país…
+                    </option>
                   </select>
+                  {countryCode === "other" && (
+                    <div className="relative shrink-0" style={{ width: "5rem" }}>
+                      <span className={`absolute left-2.5 top-1/2 -translate-y-1/2 text-sm ${dark ? "text-gray-400" : "text-slate-400"}`}>+</span>
+                      <input
+                        required
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={customCode}
+                        onChange={(e) => setCustomCode(e.target.value.replace(/\D/g, ""))}
+                        placeholder="44"
+                        aria-label="Código de país"
+                        className={`w-full h-10 rounded-lg border pl-6 pr-2 text-sm focus:outline-none focus:ring-2 ${input}`}
+                      />
+                    </div>
+                  )}
                   <input
                     required
                     type="tel"
@@ -399,7 +428,7 @@ export default function BookingPage() {
                   />
                 </div>
                 <p className={`mt-1 text-xs ${dark ? "text-gray-500" : "text-slate-400"}`}>
-                  {countryCode} {phone || "_ _ _ _-_ _ _ _"} · solo el número local, sin el código
+                  {effectiveCode || "+__"} {phone || "_ _ _ _-_ _ _ _"} · solo el número local, sin el código
                 </p>
               </div>
               <div>
