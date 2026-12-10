@@ -180,7 +180,15 @@ function AppointmentsPageInner() {
       {/* Page header */}
       <div className="flex items-center justify-between border-b border-slate-100 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 sm:px-6 py-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-800 dark:text-white">Agenda</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-semibold text-slate-800 dark:text-white">Agenda</h1>
+            {(syncCalendar.isPending || syncCalendarFull.isPending) && (
+              <span className="flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">
+                <RefreshCw size={12} className="animate-spin" />
+                Sincronizando…
+              </span>
+            )}
+          </div>
           {filteredAppointments.length > 0 && (
             <p className="text-sm text-slate-500 dark:text-gray-400">
               {filteredAppointments.length} citas en vista

@@ -103,25 +103,22 @@ export function useSyncCalendar(quick = false) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => apiClient.post(`/api/v1/calendar/sync?quick=${quick}`, undefined, { timeout: 120000 }),
-    onMutate: () => {
-      toast.loading("Sincronizando calendario… puede tardar un momento.", { id: "calendar-sync" });
-    },
     onSuccess: (res) => {
       const d = (res.data as any).data;
       if (d.error) {
-        toast.error(d.error, { id: "calendar-sync" });
+        toast.error(d.error, { id: "calendar-sync", duration: 3000 });
       } else {
         const isIncremental = d.source === "incremental";
         if (isIncremental) {
-          toast.success(`Sync incremental: ${d.total_events} eventos nuevos/modificados.`, { id: "calendar-sync" });
+          toast.success(`Sync incremental: ${d.total_events} eventos nuevos/modificados.`, { id: "calendar-sync", duration: 3000 });
         } else {
-          toast.success(`Sync completo del mes: ${d.total_events} eventos cargados.`, { id: "calendar-sync" });
+          toast.success(`Sync completo del mes: ${d.total_events} eventos cargados.`, { id: "calendar-sync", duration: 3000 });
         }
         qc.invalidateQueries({ queryKey: ["calendar"] });
         qc.invalidateQueries({ queryKey: ["patients", "segments"] });
       }
     },
-    onError: () => toast.error("Error al sincronizar el calendario.", { id: "calendar-sync" }),
+    onError: () => toast.error("Error al sincronizar el calendario.", { id: "calendar-sync", duration: 3000 }),
   });
 }
 
