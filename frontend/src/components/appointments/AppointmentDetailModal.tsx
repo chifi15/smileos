@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useAppointmentTypeLabel } from "@/hooks/useAppointmentTypeLabel";
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
@@ -256,7 +257,17 @@ export default function AppointmentDetailModal({ appointment: appt, onClose }: P
           {/* Patient */}
           <div className="mb-5 flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{appt.patient_name}</h3>
+              {appt.patient_id && appt.patient_id !== "None" ? (
+                <Link
+                  href={`/patients/${appt.patient_id}`}
+                  className="text-lg font-semibold text-slate-800 hover:text-blue-600 hover:underline dark:text-white dark:hover:text-blue-400"
+                  title="Abrir expediente del paciente"
+                >
+                  {appt.patient_name}
+                </Link>
+              ) : (
+                <h3 className="text-lg font-semibold text-slate-800 dark:text-white">{appt.patient_name}</h3>
+              )}
               {appt.patient_rewards_level && (
                 <Badge
                   label={`★ ${REWARDS_LEVEL_LABELS[appt.patient_rewards_level as RewardsLevel]}`}

@@ -532,6 +532,17 @@ async def create_booking_request(
     await db.commit()
     await db.refresh(appointment)
 
+    # Vincular con el paciente si ya existe en la clínica (teléfono o nombre)
+    try:
+        from app.services import appointment_service as _appt_svc
+        if await _appt_svc.auto_link_guest_appointments(db, clinic.id, [appointment]):
+            await db.commit()
+    except Exception:
+        await db.rollback()
+        import traceback
+        traceback.print_exc()
+    await db.refresh(appointment)
+
     # Crear evento en Google Calendar si hay OAuth conectado
     try:
         if settings and settings.google_refresh_token:

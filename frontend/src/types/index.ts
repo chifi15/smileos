@@ -420,6 +420,8 @@ export interface AppointmentFull {
   clinic_id: string;
   patient_id: string;
   source?: "online" | "manual";
+  match_method?: "telefono" | "nombre" | "manual" | null;
+  match_confidence?: number | null;
   patient_name: string;
   guest_phone: string | null;
   contact_phone?: string | null;

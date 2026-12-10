@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime, Text, ForeignKey, Integer
+from sqlalchemy import String, Boolean, DateTime, Text, ForeignKey, Integer, Float
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
@@ -58,6 +58,9 @@ class Appointment(UUIDMixin, TimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     gcal_color_id: Mapped[str | None] = mapped_column(String(2))
     source: Mapped[str] = mapped_column(String(20), default="manual", server_default="manual", nullable=False)
+    # Cómo se vinculó una reserva online a la ficha: "telefono" | "nombre" | "manual"
+    match_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    match_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Timestamps de transiciones de estado
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

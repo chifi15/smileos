@@ -201,6 +201,9 @@ async def update_appointment(
 
     for field, value in update_data.items():
         setattr(appt, field, value)
+    if update_data.get("patient_id") is not None:
+        appt.match_method = "manual"
+        appt.match_confidence = 1.0
 
     await db.flush()
     return await get_appointment(db, clinic_id, appointment_id)
@@ -416,3 +419,31 @@ async def get_available_slots(
         _slots_from_range(wh.morning_open, wh.morning_close)
         + _slots_from_range(wh.afternoon_open, wh.afternoon_close)
     )
+
+
+async def auto_link_guest_appointments(db: AsyncSession, clinic_id: uuid.UUID, appts: list) -> int:
+    """Vincula reservas online (sin ficha) con el paciente que coincide por teléfono o nombre,
+    igual que se hace con los eventos de Google Calendar. Devuelve cuántas vinculó."""
+    from app.services.calendar_matching import match_event
+    from app.services.calendar_service import _load_patients
+
+    pending = [
+        a for a in appts
+        if a.patient_id is None and a.status in ("scheduled", "confirmed") and a.deleted_at is None
+    ]
+    if not pending:
+        return 0
+    patients = await _load_patients(db, clinic_id)
+    if not patients:
+        return 0
+    linked = 0
+    for a in pending:
+        m = match_event(a.guest_name or "", a.guest_phone, None, patients)
+        if m.patient_id and m.method in ("telefono", "nombre"):
+            a.patient_id = m.patient_id
+            a.match_method = m.method
+            a.match_confidence = m.confidence
+            linked += 1
+    if linked:
+        await db.flush()
+    return linked

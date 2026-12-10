@@ -43,6 +43,8 @@ def _serialize(appt) -> dict:
         "duration_minutes": appt.duration_minutes,
         "appointment_type": appt.appointment_type,
         "source": appt.source,
+        "match_method": appt.match_method,
+        "match_confidence": appt.match_confidence,
         "status": appt.status,
         "reason": appt.reason,
         "notes": appt.notes,
@@ -130,6 +132,22 @@ async def list_appointments(
         status=status,
     )
     return {"success": True, "data": [_serialize(a) for a in appointments]}
+
+
+@router.post("/auto-link")
+async def auto_link(
+    user: Annotated[object, require_permission("view_appointments")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    date_from: date = Query(...),
+    date_to: date = Query(...),
+):
+    """Vincula solas las reservas online del rango con el paciente que coincide (teléfono o nombre)."""
+    appts = await appointment_service.list_appointments(
+        db, user.clinic_id, date_from=date_from, date_to=date_to
+    )
+    n = await appointment_service.auto_link_guest_appointments(db, user.clinic_id, appts)
+    await db.commit()
+    return {"success": True, "data": {"linked": n}}
 
 
 @router.get("/guest-matches")

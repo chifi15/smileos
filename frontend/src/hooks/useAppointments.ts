@@ -219,3 +219,21 @@ export function useGuestMatches(dateFrom: string, dateTo: string) {
     enabled: !!dateFrom && !!dateTo,
   });
 }
+
+/** Vincula solas las reservas online del rango con el paciente que coincide por teléfono o nombre. */
+export function useAutoLinkAppointments() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) => {
+      const { data } = await apiClient.post<{ data: { linked: number } }>(
+        "/api/v1/appointments/auto-link",
+        undefined,
+        { params: { date_from: dateFrom, date_to: dateTo } }
+      );
+      return data.data.linked;
+    },
+    onSuccess: (linked) => {
+      if (linked > 0) qc.invalidateQueries({ queryKey: ["appointments"] });
+    },
+  });
+}

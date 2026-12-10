@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { addDays, subDays, format, parseISO, differenceInYears } from "date-fns";
 import { es } from "date-fns/locale";
 import { X, MessageCircle, Check } from "lucide-react";
-import { useAppointments, useEditAppointment, useGuestMatches } from "@/hooks/useAppointments";
+import Link from "next/link";
+import { useAppointments, useAutoLinkAppointments, useEditAppointment, useGuestMatches } from "@/hooks/useAppointments";
 import { useCalendarEvents, useCalendarStatus, useLinkCalendarEventPatient, CalendarEvent } from "@/hooks/useCalendar";
 import PatientSearch from "@/components/ui/PatientSearch";
 import Spinner from "@/components/ui/Spinner";
@@ -55,7 +56,13 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
   const { data: ownAppts = [], isLoading: l1 } = useAppointments(day, day);
   const { data: guestMatches = {} } = useGuestMatches(day, day);
   const linkAppt = useEditAppointment();
+  const autoLink = useAutoLinkAppointments();
   const [apptPickerFor, setApptPickerFor] = useState<string | null>(null);
+  // Al abrir o cambiar de día, las reservas online se vinculan solas con su paciente (como las de Google)
+  useEffect(() => {
+    autoLink.mutate({ dateFrom: day, dateTo: day });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day]);
   const { data: calStatus } = useCalendarStatus();
   const calOn = calStatus?.configured ?? false;
   // El calendario guarda en UTC: se pide un día de margen y se filtra por día local
@@ -79,8 +86,14 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     event?: CalendarEvent; // solo filas que vienen de Google Calendar
     apptId?: string;       // solo citas propias
     isGuest?: boolean;     // reserva online sin ficha de paciente
+    patientId?: string | null;
+    ownLink?: { method: string | null; confidence: number | null; online: boolean };
   };
   const ownKeys = new Set(ownAppts.map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()));
+  // También se evita repetir un evento de Google si es la misma hora y el mismo paciente vinculado
+  const ownPatientKeys = new Set(
+    ownAppts.filter((a) => a.patient_id && a.patient_id !== "None").map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_id)
+  );
   const rows: Row[] = [
     ...ownAppts
       .filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.status !== "no_show")
@@ -92,14 +105,18 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
         contact_phone: a.contact_phone ?? a.guest_phone ?? null,
         trato: treatment(a.patient_gender, a.patient_birth_date),
         apptId: a.id,
-        isGuest: !!guestMatches[a.id] || (!!a.guest_phone && a.patient_id === "None"),
+        isGuest: a.patient_id === "None" || !a.patient_id,
+        patientId: a.patient_id && a.patient_id !== "None" ? a.patient_id : null,
+        ownLink: { method: a.match_method ?? null, confidence: a.match_confidence ?? null, online: a.source === "online" },
       })),
     ...calEvents
       .filter((e) => format(parseISO(e.start_at), "yyyy-MM-dd") === day)
       .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + (e.patient_name ?? e.title).toLowerCase()))
+      .filter((e) => !(e.patient_id && ownPatientKeys.has(e.start_at.slice(0, 16) + "|" + e.patient_id)))
       .map((e) => ({
         event: e,
         key: `g-${e.id}`,
+        patientId: e.patient_id ?? null,
         scheduled_at: e.start_at,
         patient_name: e.patient_name ?? e.title,
         dentist_name: "",
@@ -221,7 +238,17 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
                       {format(parseISO(a.scheduled_at), "h:mm a")}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-slate-800 dark:text-white">{a.patient_name}</p>
+                      {a.patientId ? (
+                        <Link
+                          href={`/patients/${a.patientId}`}
+                          className="block truncate text-sm text-slate-800 hover:text-blue-600 hover:underline dark:text-white dark:hover:text-blue-400"
+                          title="Abrir expediente del paciente"
+                        >
+                          {a.patient_name}
+                        </Link>
+                      ) : (
+                        <p className="truncate text-sm text-slate-800 dark:text-white">{a.patient_name}</p>
+                      )}
                       <p className="truncate text-xs text-slate-500 dark:text-gray-400">
                         {a.dentist_name ? `${a.dentist_name} · ` : ""}{a.contact_phone || "sin teléfono (vincula el paciente)"}
                       </p>
@@ -253,6 +280,55 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
                       <span className="text-xs text-slate-400 dark:text-gray-500">Sin teléfono</span>
                     )}
                     </div>
+                    {!a.isGuest && a.apptId && a.ownLink?.online && (() => {
+                      const { method, confidence } = a.ownLink!;
+                      const pct = confidence != null ? Math.round(confidence * 100) : null;
+                      const badge = method === "telefono"
+                        ? { text: `Vinculado por teléfono con ${a.patient_name}`, cls: "text-green-700 dark:text-green-400" }
+                        : method === "manual"
+                          ? { text: `Vinculado a mano con ${a.patient_name}`, cls: "text-blue-700 dark:text-blue-400" }
+                          : method === "nombre" && pct != null && pct < 90
+                            ? { text: `Revisa: parecido por nombre con ${a.patient_name} (${pct} %)`, cls: "text-amber-700 dark:text-amber-400" }
+                            : { text: `Vinculado por nombre con ${a.patient_name} (${pct ?? 100} %)`, cls: "text-green-700 dark:text-green-400" };
+                      const open = apptPickerFor === a.key;
+                      return (
+                        <div className="mt-2 pl-[4.75rem] space-y-2">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                            <span className="text-slate-400 dark:text-gray-500">🌐 Reserva online</span>
+                            <span className={badge.cls}>{badge.text}</span>
+                            {a.patientId && (
+                              <Link href={`/patients/${a.patientId}`} className="text-blue-600 hover:underline dark:text-blue-400">
+                                Ver expediente
+                              </Link>
+                            )}
+                            {!open && (
+                              <button type="button" onClick={() => setApptPickerFor(a.key)} className="text-blue-600 dark:text-blue-400 hover:underline">
+                                Cambiar paciente
+                              </button>
+                            )}
+                          </div>
+                          {open && (
+                            <div className="flex items-start gap-2">
+                              <div className="flex-1">
+                                <PatientSearch
+                                  value={null}
+                                  placeholder="Buscar paciente por nombre o teléfono…"
+                                  onChange={(p) => {
+                                    if (p) {
+                                      linkAppt.mutate({ id: a.apptId!, body: { patient_id: p.id } });
+                                      setApptPickerFor(null);
+                                    }
+                                  }}
+                                />
+                              </div>
+                              <button type="button" onClick={() => setApptPickerFor(null)} className="mt-2 text-xs text-slate-500 hover:underline dark:text-gray-400">
+                                Cancelar
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {a.isGuest && a.apptId && (() => {
                       const gm = guestMatches[a.apptId!];
                       const pct = gm?.confidence != null ? Math.round(gm.confidence * 100) : null;
