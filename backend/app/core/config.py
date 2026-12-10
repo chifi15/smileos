@@ -99,7 +99,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        return [o.strip() for o in self.allowed_origins.split(",")]
+        origins = [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+        # La URL del frontend siempre es un origen permitido (así un dominio nuevo no requiere tocar dos variables)
+        fe = self.frontend_url.strip().rstrip("/")
+        if fe and fe not in origins:
+            origins.append(fe)
+        return origins
 
     @property
     def is_production(self) -> bool:
