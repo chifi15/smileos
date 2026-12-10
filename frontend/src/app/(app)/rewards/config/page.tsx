@@ -157,11 +157,13 @@ function LevelBenefitsEditor({
   lvl,
   onDiscountChange,
   onAddPerk,
+  onEditPerk,
   onDeletePerk,
 }: {
   lvl: EditableLevel;
   onDiscountChange: (level: string, pct: number) => void;
   onAddPerk: (level: string, perk: string) => void;
+  onEditPerk: (level: string, index: number, perk: string) => void;
   onDeletePerk: (level: string, index: number) => void;
 }) {
   const [newPerk, setNewPerk] = useState("");
@@ -206,7 +208,12 @@ function LevelBenefitsEditor({
         {lvl.perks.map((perk, i) => (
           <div key={i} className="flex items-center gap-2 bg-white/70 dark:bg-gray-800/70 rounded-lg px-3 py-1.5">
             <span className="text-green-500 text-xs shrink-0">✓</span>
-            <span className="flex-1 text-sm text-slate-700 dark:text-gray-300">{perk}</span>
+            <input
+              type="text"
+              value={perk}
+              onChange={(e) => onEditPerk(lvl.level, i, e.target.value)}
+              className="flex-1 min-w-0 bg-transparent text-sm text-slate-700 dark:text-gray-300 rounded px-1 py-0.5 border border-transparent hover:border-slate-200 dark:hover:border-gray-600 focus:border-yellow-400 focus:outline-none focus:ring-1 focus:ring-yellow-400"
+            />
             <button
               onClick={() => onDeletePerk(lvl.level, i)}
               className="text-slate-300 dark:text-gray-600 hover:text-red-400 transition-colors shrink-0"
@@ -296,6 +303,14 @@ export default function RewardsConfigPage() {
   function handleAddPerk(level: string, perk: string) {
     setLevels((prev) =>
       prev.map((l) => (l.level === level ? { ...l, perks: [...l.perks, perk] } : l))
+    );
+    setIsDirty(true);
+  }
+  function handleEditPerk(level: string, index: number, perk: string) {
+    setLevels((prev) =>
+      prev.map((l) =>
+        l.level === level ? { ...l, perks: l.perks.map((p, i) => (i === index ? perk : p)) } : l
+      )
     );
     setIsDirty(true);
   }
@@ -473,6 +488,7 @@ export default function RewardsConfigPage() {
                   lvl={lvl}
                   onDiscountChange={handleDiscountChange}
                   onAddPerk={handleAddPerk}
+                  onEditPerk={handleEditPerk}
                   onDeletePerk={handleDeletePerk}
                 />
               ))}

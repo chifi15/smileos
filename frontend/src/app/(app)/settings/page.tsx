@@ -4,8 +4,11 @@ import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Building2, Users, Copy, CheckCircle2, UserPlus, Plus, Pencil, Check, X, Trash2, Download, Shield, CalendarDays, RefreshCw, ExternalLink, Unplug, CreditCard, Zap, QrCode, ChevronUp, ChevronDown } from "lucide-react";
+import { Building2, Users, Copy, CheckCircle2, UserPlus, Plus, Pencil, Check, X, Trash2, Download, Shield, CalendarDays, RefreshCw, ExternalLink, Unplug, CreditCard, Zap, QrCode, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
 import toast from "react-hot-toast";
+import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useClinicSettings, useUpdateSettings, useWorkingHours, useUpdateWorkingHours, useUpdateBookingAppointmentTypes, useClinicHolidays, useAddHoliday, useDeleteHoliday, useDoctorsDaysOff, useAddUserDayOff, useDeleteUserDayOff, WorkingHour, ClinicHoliday, useClinicFeatures } from "@/hooks/useSettings";
 import { usePlanStatus } from "@/hooks/useBilling";
 import PayPalSubscribe from "@/components/PayPalSubscribe";
@@ -1269,17 +1272,56 @@ const DEFAULT_APPT_TYPES = [
   { value: "emergencia",       label: "Emergencia", duration_minutes: 30 },
 ];
 
+type BookingTypeRow = { _id: string; value: string; label: string; duration_minutes: number };
+let _typeRowSeq = 0;
+const newRowId = () => `type-row-${++_typeRowSeq}`;
+
+function SortableTypeRow({
+  id,
+  children,
+}: {
+  id: string;
+  children: (handle: React.HTMLAttributes<HTMLButtonElement>) => React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
+      className={`flex items-center gap-3 rounded-lg ${isDragging ? "bg-blue-50 dark:bg-gray-700 shadow-md" : ""}`}
+    >
+      {children({ ...attributes, ...listeners } as React.HTMLAttributes<HTMLButtonElement>)}
+    </div>
+  );
+}
+
 function BookingTypesSection() {
   const { data: settings } = useClinicSettings();
   const saveTypes = useUpdateBookingAppointmentTypes();
 
-  const [types, setTypes] = useState<{ value: string; label: string; duration_minutes: number }[]>([]);
+  const [types, setTypes] = useState<BookingTypeRow[]>([]);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function handleDragEnd(e: DragEndEvent) {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    setTypes(prev => {
+      const from = prev.findIndex(t => t._id === active.id);
+      const to = prev.findIndex(t => t._id === over.id);
+      return from < 0 || to < 0 ? prev : arrayMove(prev, from, to);
+    });
+    setDirty(true);
+  }
   const [dirty, setDirty] = useState(false);
   const [newLabel, setNewLabel] = useState("");
 
   useEffect(() => {
     const saved = settings?.booking_appointment_types;
-    setTypes(saved?.length ? saved.map(t => ({ ...t, duration_minutes: t.duration_minutes ?? 30 })) : DEFAULT_APPT_TYPES);
+    const src = saved?.length ? saved.map(t => ({ ...t, duration_minutes: t.duration_minutes ?? 30 })) : DEFAULT_APPT_TYPES;
+    setTypes(src.map(t => ({ ...t, _id: newRowId() })));
   }, [settings]);
 
   function updateLabel(idx: number, label: string) {
@@ -1312,13 +1354,13 @@ function BookingTypesSection() {
     const trimmed = newLabel.trim();
     if (!trimmed) return;
     const value = trimmed.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "");
-    setTypes(prev => [...prev, { value, label: trimmed, duration_minutes: 30 }]);
+    setTypes(prev => [...prev, { _id: newRowId(), value, label: trimmed, duration_minutes: 30 }]);
     setNewLabel("");
     setDirty(true);
   }
 
   function save() {
-    saveTypes.mutate(types, { onSuccess: () => setDirty(false) });
+    saveTypes.mutate(types.map(({ _id, ...t }) => t), { onSuccess: () => setDirty(false) });
   }
 
   return (
@@ -1326,7 +1368,7 @@ function BookingTypesSection() {
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-gray-700">
         <div>
           <h2 className="font-semibold text-slate-800 dark:text-white">Tipos de consulta</h2>
-          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Configura los tipos y su duración predeterminada en la agenda. Usa las flechas para ordenarlos como prefieras.</p>
+          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Configura los tipos y su duración predeterminada en la agenda. Arrástralos (o usa las flechas) para ordenarlos como prefieras.</p>
         </div>
         {dirty && (
           <button
@@ -1341,13 +1383,25 @@ function BookingTypesSection() {
 
       <div className="p-6 space-y-3">
         <div className="flex items-center gap-3 pb-1">
+          <span className="w-4" />
           <span className="w-6" />
           <span className="flex-1 text-xs font-medium text-slate-400 dark:text-gray-500">Nombre</span>
           <span className="w-28 text-xs font-medium text-slate-400 dark:text-gray-500">Duración</span>
           <span className="w-6" />
         </div>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableContext items={types.map(t => t._id)} strategy={verticalListSortingStrategy}>
         {types.map((t, idx) => (
-          <div key={idx} className="flex items-center gap-3">
+          <SortableTypeRow key={t._id} id={t._id}>
+          {(handle) => (<>
+            <button
+              type="button"
+              {...handle}
+              className="shrink-0 cursor-grab active:cursor-grabbing touch-none text-slate-300 hover:text-slate-500 dark:text-gray-500 dark:hover:text-gray-300"
+              title="Arrastra para reordenar"
+            >
+              <GripVertical size={16} />
+            </button>
             <div className="flex flex-col shrink-0 w-6 items-center">
               <button
                 onClick={() => move(idx, -1)}
@@ -1393,8 +1447,11 @@ function BookingTypesSection() {
             >
               <X size={16} />
             </button>
-          </div>
+          </>)}
+          </SortableTypeRow>
         ))}
+        </SortableContext>
+        </DndContext>
 
         {/* Agregar nuevo */}
         <div className="flex items-center gap-3 pt-1">
