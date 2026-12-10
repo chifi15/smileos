@@ -190,6 +190,10 @@ export default function SupportPage() {
         <h1 className="text-xl font-bold text-slate-800 dark:text-white">Ayuda y soporte</h1>
         <p className="text-sm text-slate-500 dark:text-gray-400">
           Pregunta al asistente cómo usar smileos, o escríbenos para pedir ayuda, un cambio o una función nueva.
+          También puedes escribirnos a{" "}
+          <a href="mailto:contacto@smileosapp.com" className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+            contacto@smileosapp.com
+          </a>.
         </p>
       </div>
 
