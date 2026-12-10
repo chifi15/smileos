@@ -189,7 +189,22 @@ def _resolve_color(raw: str | None) -> str | None:
 SYNC_COOLDOWN_MINUTES = 15
 
 
+_COLORS_CACHE: dict = {}
+
+
 async def _fetch_colors_and_calendar(access_token: str, cal_id: str):
+    """Colores de eventos y color por defecto del calendario (cacheado 1 h)."""
+    import time
+    hit = _COLORS_CACHE.get(cal_id)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    res = await _fetch_colors_and_calendar_uncached(access_token, cal_id)
+    if res[0]:
+        _COLORS_CACHE[cal_id] = (time.time(), res)
+    return res
+
+
+async def _fetch_colors_and_calendar_uncached(access_token: str, cal_id: str):
     """Obtiene colores de eventos y color por defecto del calendario en paralelo."""
     import httpx as _httpx
     from app.services import google_oauth_service as oauth
@@ -220,7 +235,8 @@ async def _fetch_colors_and_calendar(access_token: str, cal_id: str):
 
 def _build_event_row(item: dict, clinic_id: uuid.UUID, event_colors: dict,
                      calendar_default_color, smileos_times: set, patients: list, now: datetime,
-                     manual_links: dict | None = None):
+                     manual_links: dict | None = None, smileos_event_ids: set | None = None,
+                     prev_matches: dict | None = None):
     """Convierte un item de Google Calendar en fila para insertar. Retorna None si debe omitirse."""
     if item.get("extendedProperties", {}).get("private", {}).get("smileos") == "1":
         return None
@@ -234,12 +250,18 @@ def _build_event_row(item: dict, clinic_id: uuid.UUID, event_colors: dict,
         return None
     if not end_at:
         end_at = start_at + timedelta(hours=1)
-    if any(abs((start_at - t).total_seconds()) < 600 for t in smileos_times):
+    if smileos_event_ids and event_id in smileos_event_ids:
+        return None
+    if any(abs((start_at - t).total_seconds()) < 60 for t in smileos_times):
         return None
     color_id = item.get("colorId")
     hex_color = (event_colors.get(str(color_id)) if color_id else None) or calendar_default_color
     patient_name = _extract_name(summary)
-    match = _match_fields(event_id, patient_name, item.get("description"), summary, patients, manual_links or {})
+    prev = (prev_matches or {}).get(event_id)
+    if prev and prev["title"] == summary and event_id not in (manual_links or {}):
+        match = prev["fields"]
+    else:
+        match = _match_fields(event_id, patient_name, item.get("description"), summary, patients, manual_links or {})
     return {
         "id": uuid.uuid4(),
         "clinic_id": clinic_id,
@@ -293,6 +315,42 @@ async def _soft_delete_appointments_removed_in_gcal(
     return result.rowcount or 0
 
 
+async def _load_smileos_appt_keys(db: AsyncSession, clinic_id: uuid.UUID):
+    """(horas de citas SIN evento de Google, ids de eventos de Google de citas de SmileOS)."""
+    res = await db.execute(
+        select(Appointment.scheduled_at, Appointment.google_event_id).where(
+            Appointment.clinic_id == clinic_id, Appointment.cancelled_at.is_(None),
+            Appointment.deleted_at.is_(None),
+        )
+    )
+    times, ids = set(), set()
+    for r in res.fetchall():
+        if r.google_event_id:
+            ids.add(r.google_event_id)
+            continue
+        times.add(r.scheduled_at.replace(tzinfo=timezone.utc) if r.scheduled_at.tzinfo is None
+                  else r.scheduled_at.astimezone(timezone.utc))
+    return times, ids
+
+
+async def _load_prev_matches(db: AsyncSession, clinic_id: uuid.UUID, time_min, time_max) -> dict:
+    res = await db.execute(
+        select(CalendarEvent).where(
+            CalendarEvent.clinic_id == clinic_id,
+            CalendarEvent.start_at >= time_min, CalendarEvent.start_at <= time_max,
+        )
+    )
+    out = {}
+    for e in res.scalars().all():
+        if e.google_event_id:
+            out[e.google_event_id] = {"title": e.title, "fields": {
+                "patient_id": e.patient_id, "match_confidence": e.match_confidence,
+                "match_method": e.match_method, "match_candidates": e.match_candidates,
+                "event_phone": e.event_phone,
+            }}
+    return out
+
+
 async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, pg_insert, quick: bool = False) -> dict:
     """Sincroniza desde Google Calendar API.
     quick=True: usa sync incremental (solo cambios). Si no hay token previo, hace range del mes.
@@ -332,16 +390,7 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
 
             event_colors, calendar_default_color = await _fetch_colors_and_calendar(access_token, cal_id)
 
-            appts_result = await db.execute(
-                select(Appointment.scheduled_at).where(
-                    Appointment.clinic_id == clinic_id, Appointment.cancelled_at.is_(None)
-                )
-            )
-            smileos_times = {
-                r.scheduled_at.replace(tzinfo=timezone.utc) if r.scheduled_at.tzinfo is None
-                else r.scheduled_at.astimezone(timezone.utc)
-                for r in appts_result.fetchall()
-            }
+            smileos_times, smileos_event_ids = await _load_smileos_appt_keys(db, clinic_id)
             patients = await _load_patients(db, clinic_id)
             manual_links = await _load_manual_links(db, clinic_id)
 
@@ -369,7 +418,7 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
                     )
                 )
             for item in active_items:
-                row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links)
+                row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links, smileos_event_ids)
                 if row:
                     rows.append(row)
 
@@ -407,16 +456,8 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
     except Exception as e:
         return {"error": f"Error leyendo Google Calendar API: {str(e)}"}
 
-    appts_result = await db.execute(
-        select(Appointment.scheduled_at).where(
-            Appointment.clinic_id == clinic_id, Appointment.cancelled_at.is_(None)
-        )
-    )
-    smileos_times = {
-        r.scheduled_at.replace(tzinfo=timezone.utc) if r.scheduled_at.tzinfo is None
-        else r.scheduled_at.astimezone(timezone.utc)
-        for r in appts_result.fetchall()
-    }
+    smileos_times, smileos_event_ids = await _load_smileos_appt_keys(db, clinic_id)
+    prev_matches = await _load_prev_matches(db, clinic_id, time_min, time_max) if quick else {}
     patients = await _load_patients(db, clinic_id)
     manual_links = await _load_manual_links(db, clinic_id)
 
@@ -430,7 +471,7 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
             continue
         if item.get("id"):
             seen_ids.add(item["id"])
-        row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links)
+        row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links, smileos_event_ids, prev_matches)
         if row:
             rows.append(row)
 

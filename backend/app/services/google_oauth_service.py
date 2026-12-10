@@ -244,20 +244,25 @@ async def list_google_events(
         "orderBy": "startTime",
         "maxResults": 2500,
     }
+    items: list[dict] = []
     async with httpx.AsyncClient() as client:
-        resp = await client.get(
-            f"{GOOGLE_CALENDAR_API}/calendars/{calendar_id}/events",
-            headers={"Authorization": f"Bearer {access_token}"},
-            params=params,
-        )
-        if not resp.is_success:
-            raise httpx.HTTPStatusError(
-                f"{resp.status_code} {resp.reason_phrase}: {resp.text}",
-                request=resp.request,
-                response=resp,
+        while True:
+            resp = await client.get(
+                f"{GOOGLE_CALENDAR_API}/calendars/{calendar_id}/events",
+                headers={"Authorization": f"Bearer {access_token}"},
+                params=params,
             )
-        body = resp.json()
-        return body.get("items", []), body.get("nextSyncToken")
+            if not resp.is_success:
+                raise httpx.HTTPStatusError(
+                    f"{resp.status_code} {resp.reason_phrase}: {resp.text}",
+                    request=resp.request,
+                    response=resp,
+                )
+            body = resp.json()
+            items += body.get("items", [])
+            if not body.get("nextPageToken"):
+                return items, body.get("nextSyncToken")
+            params = {**params, "pageToken": body["nextPageToken"]}
 
 
 async def list_google_events_incremental(
@@ -273,22 +278,27 @@ async def list_google_events_incremental(
         "maxResults": 2500,
         "showDeleted": "true",
     }
+    items: list[dict] = []
     async with httpx.AsyncClient() as client:
-        resp = await client.get(
-            f"{GOOGLE_CALENDAR_API}/calendars/{calendar_id}/events",
-            headers={"Authorization": f"Bearer {access_token}"},
-            params=params,
-        )
-        if resp.status_code == 410:
-            raise SyncTokenExpiredError("Sync token expirado, necesita full sync")
-        if not resp.is_success:
-            raise httpx.HTTPStatusError(
-                f"{resp.status_code} {resp.reason_phrase}: {resp.text}",
-                request=resp.request,
-                response=resp,
+        while True:
+            resp = await client.get(
+                f"{GOOGLE_CALENDAR_API}/calendars/{calendar_id}/events",
+                headers={"Authorization": f"Bearer {access_token}"},
+                params=params,
             )
-        body = resp.json()
-        return body.get("items", []), body.get("nextSyncToken")
+            if resp.status_code == 410:
+                raise SyncTokenExpiredError("Sync token expirado, necesita full sync")
+            if not resp.is_success:
+                raise httpx.HTTPStatusError(
+                    f"{resp.status_code} {resp.reason_phrase}: {resp.text}",
+                    request=resp.request,
+                    response=resp,
+                )
+            body = resp.json()
+            items += body.get("items", [])
+            if not body.get("nextPageToken"):
+                return items, body.get("nextSyncToken")
+            params = {**params, "pageToken": body["nextPageToken"]}
 
 
 class SyncTokenExpiredError(Exception):
