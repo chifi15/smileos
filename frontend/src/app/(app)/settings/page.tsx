@@ -906,6 +906,34 @@ function WorkingHoursSection() {
   const [dirty, setDirty] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkDays, setBulkDays] = useState<number[]>([]);
+  const [bulkWorking, setBulkWorking] = useState(true);
+  const [bulkTimes, setBulkTimes] = useState({
+    morning_open: "08:00", morning_close: "12:00", afternoon_open: "14:00", afternoon_close: "18:00",
+  });
+
+  function toggleBulkDay(day: number) {
+    setBulkDays((prev) => prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]);
+  }
+
+  function applyBulk() {
+    if (bulkDays.length === 0) return;
+    setHours((prev) => prev.map((h) => {
+      if (!bulkDays.includes(h.day_of_week)) return h;
+      if (!bulkWorking) return { ...h, is_working_day: false };
+      return {
+        ...h,
+        is_working_day: true,
+        morning_open: bulkTimes.morning_open || null,
+        morning_close: bulkTimes.morning_close || null,
+        afternoon_open: bulkTimes.afternoon_open || null,
+        afternoon_close: bulkTimes.afternoon_close || null,
+      };
+    }));
+    setDirty(true);
+    toast.success(`Aplicado a ${bulkDays.length} ${bulkDays.length === 1 ? "día" : "días"}. Recuerda pulsar "Guardar horario".`);
+  }
 
   useEffect(() => {
     if (savedHours && savedHours.length > 0) {
@@ -982,6 +1010,84 @@ function WorkingHoursSection() {
           </button>
         )}
       </div>
+
+      {!isLoading && (
+        <div className="px-6 py-3 border-b border-slate-100 dark:border-gray-700">
+          <button
+            onClick={() => setBulkOpen((v) => !v)}
+            className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+          >
+            {bulkOpen ? "Cerrar edición de varios días" : "Cambiar varios días a la vez"}
+          </button>
+          {bulkOpen && (
+            <div className="mt-3 space-y-3 rounded-xl bg-slate-50 dark:bg-gray-700/40 p-4">
+              <div>
+                <p className="text-xs font-medium text-slate-600 dark:text-gray-400 mb-1.5">1. Elige los días</p>
+                <div className="flex flex-wrap gap-2">
+                  {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                    <button
+                      key={d}
+                      onClick={() => toggleBulkDay(d)}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                        bulkDays.includes(d)
+                          ? "bg-blue-600 text-white"
+                          : "bg-white dark:bg-gray-700 text-slate-600 dark:text-gray-300 border border-slate-200 dark:border-gray-600 hover:bg-slate-100 dark:hover:bg-gray-600"
+                      }`}
+                    >
+                      {DAY_NAMES[d]}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setBulkDays([1, 2, 3, 4, 5])}
+                    className="px-3 py-1.5 rounded-lg text-xs text-slate-500 dark:text-gray-400 hover:text-blue-600"
+                  >
+                    Lun–Vie
+                  </button>
+                  <button
+                    onClick={() => setBulkDays([0, 1, 2, 3, 4, 5, 6])}
+                    className="px-3 py-1.5 rounded-lg text-xs text-slate-500 dark:text-gray-400 hover:text-blue-600"
+                  >
+                    Todos
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-medium text-slate-600 dark:text-gray-400 mb-1.5">2. Define el horario</p>
+                <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-gray-200 mb-2">
+                  <input type="checkbox" checked={bulkWorking} onChange={(e) => setBulkWorking(e.target.checked)} />
+                  Atiende esos días
+                </label>
+                {bulkWorking && (
+                  <div className="flex flex-wrap items-center gap-4">
+                    {([["Mañana", "morning_open", "morning_close"], ["Tarde", "afternoon_open", "afternoon_close"]] as const).map(([label, o, c]) => (
+                      <div key={label} className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500 dark:text-gray-400 w-12">{label}</span>
+                        <input type="time" value={bulkTimes[o]} onChange={(e) => setBulkTimes((t) => ({ ...t, [o]: e.target.value }))}
+                          className="h-8 rounded-lg border border-slate-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                        <span className="text-xs text-slate-400">—</span>
+                        <input type="time" value={bulkTimes[c]} onChange={(e) => setBulkTimes((t) => ({ ...t, [c]: e.target.value }))}
+                          className="h-8 rounded-lg border border-slate-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {bulkWorking && (
+                  <p className="text-xs text-slate-400 dark:text-gray-500 mt-1.5">Deja un turno vacío si ese día no atiendes en esa parte (por ejemplo, sin tarde).</p>
+                )}
+              </div>
+
+              <button
+                onClick={applyBulk}
+                disabled={bulkDays.length === 0}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-40 transition-colors"
+              >
+                Aplicar a {bulkDays.length} {bulkDays.length === 1 ? "día" : "días"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="p-6 text-sm text-slate-400">Cargando...</div>
