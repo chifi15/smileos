@@ -10,7 +10,7 @@ from datetime import datetime, timezone, timedelta
 from difflib import SequenceMatcher
 
 import httpx
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.calendar import CalendarEvent
@@ -255,6 +255,44 @@ def _build_event_row(item: dict, clinic_id: uuid.UUID, event_colors: dict,
     }
 
 
+async def _soft_delete_appointments_removed_in_gcal(
+    db: AsyncSession,
+    clinic_id: uuid.UUID,
+    *,
+    removed_event_ids: list[str] | None = None,
+    seen_event_ids: set[str] | None = None,
+    time_min: datetime | None = None,
+    time_max: datetime | None = None,
+) -> int:
+    """Manda a 'Citas eliminadas' las citas de SmileOS cuyo evento fue borrado en Google Calendar.
+
+    - removed_event_ids: eventos que Google reporta como cancelados (sync incremental).
+    - seen_event_ids + rango: en un sync de rango, las citas con evento de Google dentro del
+      rango que ya no aparecen se consideran borradas.
+    Solo toca citas pendientes (programada/confirmada); nunca las completadas o en progreso.
+    """
+    conds = [
+        Appointment.clinic_id == clinic_id,
+        Appointment.deleted_at.is_(None),
+        Appointment.google_event_id.is_not(None),
+        Appointment.status.in_(["scheduled", "confirmed"]),
+    ]
+    if removed_event_ids is not None:
+        if not removed_event_ids:
+            return 0
+        conds.append(Appointment.google_event_id.in_(removed_event_ids))
+    else:
+        if time_min is None or time_max is None or seen_event_ids is None:
+            return 0
+        conds += [Appointment.scheduled_at >= time_min, Appointment.scheduled_at <= time_max]
+        if seen_event_ids:
+            conds.append(Appointment.google_event_id.not_in(seen_event_ids))
+    result = await db.execute(
+        update(Appointment).where(*conds).values(deleted_at=datetime.now(timezone.utc))
+    )
+    return result.rowcount or 0
+
+
 async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, pg_insert, quick: bool = False) -> dict:
     """Sincroniza desde Google Calendar API.
     quick=True: usa sync incremental (solo cambios). Si no hay token previo, hace range del mes.
@@ -317,6 +355,9 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
                         CalendarEvent.google_event_id.in_(cancelled_ids),
                     )
                 )
+            removed_appts = await _soft_delete_appointments_removed_in_gcal(
+                db, clinic_id, removed_event_ids=cancelled_ids
+            )
 
             rows = []
             active_ids = [i.get("id", "") for i in active_items if i.get("id")]
@@ -343,6 +384,7 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
             return {
                 "total_events": len(rows),
                 "deleted_events": len(cancelled_ids),
+                "removed_appointments": removed_appts,
                 "source": "incremental",
                 "synced_at": now.isoformat(),
             }
@@ -379,12 +421,26 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
     manual_links = await _load_manual_links(db, clinic_id)
 
     rows = []
+    seen_ids: set[str] = set()
+    cancelled_range_ids: list[str] = []
     for item in gcal_items:
         if item.get("status") == "cancelled":
+            if item.get("id"):
+                cancelled_range_ids.append(item["id"])
             continue
+        if item.get("id"):
+            seen_ids.add(item["id"])
         row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links)
         if row:
             rows.append(row)
+
+    removed_appts = await _soft_delete_appointments_removed_in_gcal(
+        db, clinic_id, seen_event_ids=seen_ids, time_min=time_min, time_max=time_max
+    )
+    if cancelled_range_ids:
+        removed_appts += await _soft_delete_appointments_removed_in_gcal(
+            db, clinic_id, removed_event_ids=cancelled_range_ids
+        )
 
     if quick:
         await db.execute(
@@ -409,6 +465,7 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
     return {
         "total_events": len(rows),
         "source": "google_api",
+        "removed_appointments": removed_appts,
         "quick": quick,
         "synced_at": now.isoformat(),
     }

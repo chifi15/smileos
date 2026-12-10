@@ -114,7 +114,11 @@ export function useSyncCalendar(quick = false) {
         } else {
           toast.success(`Sync completo del mes: ${d.total_events} eventos cargados.`, { id: "calendar-sync", duration: 3000 });
         }
+        if (d.removed_appointments > 0) {
+          toast.success(`${d.removed_appointments} cita(s) borradas en Google se movieron a "Citas eliminadas".`, { duration: 5000 });
+        }
         qc.invalidateQueries({ queryKey: ["calendar"] });
+        qc.invalidateQueries({ queryKey: ["appointments"] });
         qc.invalidateQueries({ queryKey: ["patients", "segments"] });
       }
     },
