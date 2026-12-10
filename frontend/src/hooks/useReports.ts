@@ -484,3 +484,25 @@ export function useSetDistributionConfig() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["report-distribution"] }),
   });
 }
+
+
+export interface OnlineBookings {
+  total: number;
+  completed: number;
+  cancelled: number;
+  pending: number;
+  linked_to_patient: number;
+  by_type: { type: string; label: string; count: number }[];
+  trend: { month: number; label: string; count: number }[];
+}
+
+export function useOnlineBookings(year: number, month: number | null) {
+  return useQuery({
+    queryKey: ["report-online-bookings", year, month],
+    queryFn: async () => {
+      const params = month ? `year=${year}&month=${month}` : `year=${year}`;
+      const { data } = await apiClient.get<{ data: OnlineBookings }>(`/api/v1/reports/online-bookings?${params}`);
+      return data.data;
+    },
+  });
+}

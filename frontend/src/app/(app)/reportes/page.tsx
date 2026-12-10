@@ -39,6 +39,7 @@ import FinanceSummaryPanel from "@/components/finance/FinanceSummaryPanel";
 import DistributionCard from "@/components/reports/DistributionCard";
 import DoctorAccountCard from "@/components/reports/DoctorAccountCard";
 import BudgetVsActualCard from "@/components/reports/BudgetVsActualCard";
+import OnlineBookingsCard from "@/components/reports/OnlineBookingsCard";
 import DrilldownModal, { type DrilldownSelection } from "@/components/reports/DrilldownModal";
 import PlanGate from "@/components/ui/PlanGate";
 import { useUiPreferences, useUpdateUiPreference } from "@/hooks/useSettings";
@@ -869,6 +870,8 @@ export default function ReportesPage() {
       <DoctorAccountCard year={year} month={filterMonth} />
 
       <BudgetVsActualCard year={year} month={filterMonth} />
+
+      <OnlineBookingsCard year={year} month={filterMonth} />
 
       {/* Row 3: Top pacientes + Materiales más usados */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

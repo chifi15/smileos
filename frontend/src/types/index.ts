@@ -419,6 +419,7 @@ export interface AppointmentFull {
   id: string;
   clinic_id: string;
   patient_id: string;
+  source?: "online" | "manual";
   patient_name: string;
   guest_phone: string | null;
   contact_phone?: string | null;

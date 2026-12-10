@@ -8,6 +8,7 @@ import { es } from "date-fns/locale";
 import { ChevronLeft, CalendarDays, Plus } from "lucide-react";
 import { usePatient } from "@/hooks/usePatients";
 import { usePatientAppointments } from "@/hooks/useAppointments";
+import { useAppointmentTypeLabel } from "@/hooks/useAppointmentTypeLabel";
 import {
   AppointmentFull,
   AppointmentStatus,
@@ -27,6 +28,7 @@ export default function PatientAppointmentsPage() {
   const { id } = useParams<{ id: string }>();
   const { data: patient } = usePatient(id);
   const { data: appointments = [], isLoading } = usePatientAppointments(id);
+  const typeLabel = useAppointmentTypeLabel();
   const [selected, setSelected] = useState<AppointmentFull | null>(null);
   const [newApptDate, setNewApptDate] = useState<string | null>(null);
 
@@ -54,7 +56,12 @@ export default function PatientAppointmentsPage() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium text-slate-800 dark:text-white">
-            {APPOINTMENT_TYPE_LABELS[appt.appointment_type as AppointmentType]}
+            {typeLabel(appt.appointment_type)}
+            {appt.source === "online" && (
+              <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">
+                🌐 Reserva online
+              </span>
+            )}
           </p>
           <p className="text-xs text-slate-400 dark:text-gray-500 truncate">
             {appt.dentist_name}

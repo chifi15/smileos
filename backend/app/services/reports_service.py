@@ -1260,3 +1260,57 @@ async def set_distribution_config(db: AsyncSession, clinic_id: uuid.UUID, mejora
         db.add(cfg)
     cfg.mejoras_monto = Decimal(str(round(mejoras_monto, 2)))
     await db.commit()
+
+
+async def get_online_bookings(db: AsyncSession, clinic_id: uuid.UUID, year: int, month: int | None) -> dict:
+    """Reservas hechas por el link de reserva online: total, por tipo, por estado y por mes del año."""
+    from app.models.appointment import Appointment
+    from app.models.clinic import ClinicSettings
+
+    base = [
+        Appointment.clinic_id == clinic_id,
+        Appointment.source == "online",
+        Appointment.deleted_at.is_(None),
+        extract("year", Appointment.created_at) == year,
+    ]
+    created = Appointment.created_at
+
+    # Por mes del año (para ver la tendencia)
+    rows = (await db.execute(
+        select(extract("month", created).label("m"), func.count())
+        .where(*base).group_by("m")
+    )).all()
+    by_month = {int(m): n for m, n in rows}
+    trend = [{"month": i, "label": MONTH_NAMES[i], "count": by_month.get(i, 0)} for i in range(1, 13)]
+
+    period = list(base)
+    if month:
+        period.append(extract("month", created) == month)
+
+    status_rows = (await db.execute(
+        select(Appointment.status, func.count()).where(*period).group_by(Appointment.status)
+    )).all()
+    by_status = {st: n for st, n in status_rows}
+
+    type_rows = (await db.execute(
+        select(Appointment.appointment_type, func.count()).where(*period)
+        .group_by(Appointment.appointment_type).order_by(func.count().desc())
+    )).all()
+    settings = await db.scalar(select(ClinicSettings).where(ClinicSettings.clinic_id == clinic_id))
+    labels = {t.get("value"): t.get("label") for t in (settings.booking_appointment_types or [])} if settings else {}
+    by_type = [{"type": t, "label": labels.get(t) or t, "count": n} for t, n in type_rows]
+
+    linked = await db.scalar(
+        select(func.count()).where(*period, Appointment.patient_id.is_not(None))
+    ) or 0
+    total = sum(by_status.values())
+
+    return {
+        "total": total,
+        "completed": by_status.get("completed", 0),
+        "cancelled": by_status.get("cancelled", 0) + by_status.get("no_show", 0),
+        "pending": by_status.get("scheduled", 0) + by_status.get("confirmed", 0) + by_status.get("in_progress", 0),
+        "linked_to_patient": linked,
+        "by_type": by_type,
+        "trend": trend,
+    }

@@ -42,6 +42,7 @@ def _serialize(appt) -> dict:
         "end_at": _iso(end_at),
         "duration_minutes": appt.duration_minutes,
         "appointment_type": appt.appointment_type,
+        "source": appt.source,
         "status": appt.status,
         "reason": appt.reason,
         "notes": appt.notes,

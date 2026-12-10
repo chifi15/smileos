@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppointmentTypeLabel } from "@/hooks/useAppointmentTypeLabel";
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -198,6 +199,7 @@ function EditForm({ appt, onCancel, onSuccess }: EditFormProps) {
 }
 
 export default function AppointmentDetailModal({ appointment: appt, onClose }: Props) {
+  const typeLabel = useAppointmentTypeLabel();
   const [showCancel, setShowCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [isEditing, setIsEditing] = useState(false);
@@ -302,7 +304,12 @@ export default function AppointmentDetailModal({ appointment: appt, onClose }: P
             <div className="flex items-center gap-3">
               <User size={15} className="shrink-0 text-slate-400 dark:text-gray-500" />
               <span className="text-slate-700 dark:text-gray-300">
-                {APPOINTMENT_TYPE_LABELS[appt.appointment_type]}
+                {typeLabel(appt.appointment_type)}
+                {appt.source === "online" && (
+                  <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-300">
+                    🌐 Reserva online
+                  </span>
+                )}
               </span>
             </div>
 

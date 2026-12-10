@@ -9,6 +9,7 @@ import type { EventClickArg, DatesSetArg, EventContentArg } from "@fullcalendar/
 import esLocale from "@fullcalendar/core/locales/es";
 import { AppointmentFull, AppointmentStatus } from "@/types";
 import { CalendarEvent, useGcalEventColors, useCalendarStatus } from "@/hooks/useCalendar";
+import { useAppointmentTypeLabel } from "@/hooks/useAppointmentTypeLabel";
 
 const STATUS_BG: Record<AppointmentStatus, string> = {
   scheduled: "#94a3b8",
@@ -40,14 +41,23 @@ interface Props {
 }
 
 function EventContent({ arg }: { arg: EventContentArg }) {
+  const typeLabel = useAppointmentTypeLabel();
   const isGcal = arg.event.extendedProps._source === "gcal";
-  const title = isGcal ? arg.event.title : (arg.event.extendedProps as AppointmentFull).patient_name;
+  const appt = isGcal ? null : (arg.event.extendedProps as AppointmentFull);
+  const title = isGcal ? arg.event.title : appt!.patient_name;
+  const detail = appt
+    ? [typeLabel(appt.appointment_type), appt.reason].filter(Boolean).join(" · ")
+    : "";
   return (
     <div className="h-full overflow-hidden px-1.5 py-1 leading-tight">
-      <p className="truncate text-xs font-semibold">{title}</p>
+      <p className="truncate text-xs font-semibold">
+        {appt?.source === "online" && <span title="Reserva online">🌐 </span>}
+        {title}
+      </p>
       <p className="truncate text-[10px] opacity-80">
         {isGcal ? "📅 Google" : arg.timeText}
       </p>
+      {detail && <p className="truncate text-[10px] opacity-80">{detail}</p>}
     </div>
   );
 }

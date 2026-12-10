@@ -264,3 +264,14 @@ async def distribution_config(
         raise HTTPException(status_code=422, detail="El monto no puede ser negativo")
     await reports_service.set_distribution_config(db, user.clinic_id, monto)
     return {"success": True}
+
+
+@router.get("/online-bookings")
+async def online_bookings(
+    user: Annotated[object, require_permission("view_patients")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    year: int = Query(...),
+    month: int | None = Query(default=None),
+):
+    data = await reports_service.get_online_bookings(db, user.clinic_id, year, month)
+    return {"success": True, "data": data}
