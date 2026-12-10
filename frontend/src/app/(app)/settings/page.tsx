@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Building2, Users, Copy, CheckCircle2, UserPlus, Plus, Pencil, Check, X, Trash2, Download, Shield, CalendarDays, RefreshCw, ExternalLink, Unplug, CreditCard, Zap, QrCode } from "lucide-react";
+import { Building2, Users, Copy, CheckCircle2, UserPlus, Plus, Pencil, Check, X, Trash2, Download, Shield, CalendarDays, RefreshCw, ExternalLink, Unplug, CreditCard, Zap, QrCode, ChevronUp, ChevronDown } from "lucide-react";
 import toast from "react-hot-toast";
 import { useClinicSettings, useUpdateSettings, useWorkingHours, useUpdateWorkingHours, useUpdateBookingAppointmentTypes, useClinicHolidays, useAddHoliday, useDeleteHoliday, useDoctorsDaysOff, useAddUserDayOff, useDeleteUserDayOff, WorkingHour, ClinicHoliday, useClinicFeatures } from "@/hooks/useSettings";
 import { usePlanStatus } from "@/hooks/useBilling";
@@ -1045,88 +1045,194 @@ function formatHolidayDate(dateStr: string) {
   return `${DAY_NAMES[dow]}, ${d} ${MONTHS_ES_SHORT[m - 1]} ${y}`;
 }
 
-function HolidaysSection() {
-  const { data: holidays = [], isLoading } = useClinicHolidays();
+const ROLE_LABELS_SHORT: Record<string, string> = {
+  clinic_owner: "Propietario",
+  admin: "Admin",
+  dentist: "Dentista",
+};
+
+type DayOffEntry = {
+  key: string;
+  date: string;
+  description: string | null;
+  available_until: string | null;
+  scope: "clinic" | string; // "clinic" o id del doctor
+  scopeLabel: string;
+  userId?: string;
+  id: string;
+};
+
+function DaysOffSection() {
+  const { data: holidays = [], isLoading: loadingHolidays } = useClinicHolidays();
+  const { data: doctors = [], isLoading: loadingDoctors } = useDoctorsDaysOff();
   const addHoliday = useAddHoliday();
   const deleteHoliday = useDeleteHoliday();
+  const addDayOff = useAddUserDayOff();
+  const deleteDayOff = useDeleteUserDayOff();
+
+  const [scope, setScope] = useState<string>("clinic");
   const [date, setDate] = useState("");
+  const [mode, setMode] = useState<"full" | "noon" | "custom">("full");
+  const [customTime, setCustomTime] = useState("12:00");
   const [description, setDescription] = useState("");
+  const [filter, setFilter] = useState<string>("all");
+
+  const isLoading = loadingHolidays || loadingDoctors;
+  const isPending = addHoliday.isPending || addDayOff.isPending;
+
+  const availableUntil = mode === "full" ? null : mode === "noon" ? "12:00" : customTime;
 
   function handleAdd() {
-    if (!date) return;
-    addHoliday.mutate(
-      { date, description: description.trim() || undefined },
-      { onSuccess: () => { setDate(""); setDescription(""); } }
-    );
+    if (!date || (mode === "custom" && !customTime)) return;
+    const body = {
+      date,
+      description: description.trim() || undefined,
+      available_until: availableUntil,
+    };
+    const onSuccess = () => { setDate(""); setDescription(""); setMode("full"); };
+    if (scope === "clinic") {
+      addHoliday.mutate(body, { onSuccess });
+    } else {
+      addDayOff.mutate({ userId: scope, ...body }, { onSuccess });
+    }
   }
 
-  const sorted = [...holidays].sort((a, b) => a.date.localeCompare(b.date));
+  const entries: DayOffEntry[] = [
+    ...holidays.map((h: ClinicHoliday) => ({
+      key: `c-${h.id}`, id: h.id, date: h.date, description: h.description,
+      available_until: h.available_until ?? null, scope: "clinic", scopeLabel: "Toda la clínica",
+    })),
+    ...doctors.flatMap((d) =>
+      d.days_off.map((o) => ({
+        key: `u-${o.id}`, id: o.id, date: o.date, description: o.description,
+        available_until: o.available_until ?? null, scope: d.user.id,
+        scopeLabel: d.user.full_name, userId: d.user.id,
+      }))
+    ),
+  ]
+    .filter((e) => filter === "all" || e.scope === filter)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.scopeLabel.localeCompare(b.scopeLabel));
+
+  const inputCls = "h-9 rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400";
+  const labelCls = "block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1";
 
   return (
     <section className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
       <div className="px-6 py-4 border-b border-slate-100 dark:border-gray-700">
         <h2 className="font-semibold text-slate-800 dark:text-white">Días no disponibles</h2>
         <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-          Feriados o fechas especiales en las que la clínica no atiende. Esos días no aparecerán disponibles en la reserva en línea.
+          Feriados, vacaciones o días en que no se atiende, para toda la clínica o para un doctor en particular.
+          Puedes bloquear el día completo o indicar hasta qué hora sí se atiende.
         </p>
       </div>
 
       <div className="p-6 space-y-5">
         {/* Add form */}
-        <div className="flex flex-col sm:flex-row items-end gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Fecha *</label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="h-9 rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-            />
+            <label className={labelCls}>Aplica a</label>
+            <select value={scope} onChange={(e) => setScope(e.target.value)} className={`w-full ${inputCls}`}>
+              <option value="clinic">Toda la clínica</option>
+              {doctors.map((d) => (
+                <option key={d.user.id} value={d.user.id}>
+                  {d.user.full_name} ({ROLE_LABELS_SHORT[d.user.role] ?? d.user.role})
+                </option>
+              ))}
+            </select>
           </div>
-          <div className="flex-1 w-full sm:w-auto">
-            <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Descripción</label>
+          <div>
+            <label className={labelCls}>Fecha *</label>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`w-full ${inputCls}`} />
+          </div>
+          <div>
+            <label className={labelCls}>Horario</label>
+            <div className="flex gap-2">
+              <select value={mode} onChange={(e) => setMode(e.target.value as "full" | "noon" | "custom")} className={`flex-1 ${inputCls}`}>
+                <option value="full">Todo el día no disponible</option>
+                <option value="noon">Atiende solo hasta el mediodía</option>
+                <option value="custom">Atiende hasta una hora…</option>
+              </select>
+              {mode === "custom" && (
+                <input type="time" value={customTime} onChange={(e) => setCustomTime(e.target.value)} className={`w-28 ${inputCls}`} />
+              )}
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>Motivo (opcional)</label>
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-              placeholder="Ej: Feriado nacional"
-              className="w-full h-9 rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 placeholder:text-slate-400"
+              placeholder="Ej: Feriado, Vacaciones, Congreso..."
+              className={`w-full ${inputCls} placeholder:text-slate-400`}
             />
           </div>
-          <Button
-            onClick={handleAdd}
-            disabled={!date}
-            loading={addHoliday.isPending}
-            className="shrink-0"
-          >
-            <Plus size={15} />
-            Agregar día
-          </Button>
         </div>
+        <Button onClick={handleAdd} disabled={!date || (mode === "custom" && !customTime)} loading={isPending}>
+          <Plus size={15} />
+          Agregar
+        </Button>
+
+        {/* Filter */}
+        {!isLoading && doctors.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {[{ id: "all", label: "Todos" }, { id: "clinic", label: "Clínica" }, ...doctors.map((d) => ({ id: d.user.id, label: d.user.full_name }))].map((f) => (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id)}
+                className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
+                  filter === f.id
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-600"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* List */}
         {isLoading ? (
           <div className="flex justify-center py-4"><Spinner size="sm" /></div>
-        ) : sorted.length === 0 ? (
+        ) : entries.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-gray-500 text-center py-4">
             No hay días no disponibles configurados.
           </p>
         ) : (
           <div className="rounded-xl border border-slate-100 dark:border-gray-700 divide-y divide-slate-100 dark:divide-gray-700 overflow-hidden">
-            {sorted.map((h) => (
-              <div key={h.id} className="flex items-center justify-between px-4 py-3">
-                <div>
-                  <p className="text-sm font-medium text-slate-700 dark:text-gray-200">
-                    {formatHolidayDate(h.date)}
-                  </p>
-                  {h.description && (
-                    <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">{h.description}</p>
-                  )}
+            {entries.map((e) => (
+              <div key={e.key} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-700 dark:text-gray-200">{formatHolidayDate(e.date)}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${
+                      e.scope === "clinic"
+                        ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
+                        : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                    }`}>
+                      {e.scopeLabel}
+                    </span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${
+                      e.available_until
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                        : "bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-gray-400"
+                    }`}>
+                      {e.available_until ? `Atiende hasta las ${e.available_until}` : "Todo el día"}
+                    </span>
+                    {e.description && (
+                      <span className="text-xs text-slate-400 dark:text-gray-500">{e.description}</span>
+                    )}
+                  </div>
                 </div>
                 <button
-                  onClick={() => deleteHoliday.mutate(h.id)}
-                  disabled={deleteHoliday.isPending}
-                  className="text-slate-300 hover:text-red-500 transition-colors disabled:opacity-50"
+                  onClick={() =>
+                    e.scope === "clinic"
+                      ? deleteHoliday.mutate(e.id)
+                      : deleteDayOff.mutate({ userId: e.userId!, dayOffId: e.id })
+                  }
+                  disabled={deleteHoliday.isPending || deleteDayOff.isPending}
+                  className="shrink-0 text-slate-300 hover:text-red-500 transition-colors disabled:opacity-50"
                   title="Eliminar"
                 >
                   <Trash2 size={15} />
@@ -1140,161 +1246,6 @@ function HolidaysSection() {
   );
 }
 
-// ─── Días libres por doctor ───────────────────────────────────────────────────
-
-const ROLE_LABELS_SHORT: Record<string, string> = {
-  clinic_owner: "Propietario",
-  admin: "Admin",
-  dentist: "Dentista",
-};
-
-function DoctorDaysOffSection() {
-  const { data: doctors = [], isLoading } = useDoctorsDaysOff();
-  const addDayOff = useAddUserDayOff();
-  const deleteDayOff = useDeleteUserDayOff();
-  const [selectedDoctor, setSelectedDoctor] = useState<string>("");
-  const [date, setDate] = useState("");
-  const [description, setDescription] = useState("");
-
-  // Auto-select first doctor when data loads
-  useEffect(() => {
-    if (doctors.length > 0 && !selectedDoctor) {
-      setSelectedDoctor(doctors[0].user.id);
-    }
-  }, [doctors, selectedDoctor]);
-
-  function handleAdd() {
-    if (!selectedDoctor || !date) return;
-    addDayOff.mutate(
-      { userId: selectedDoctor, date, description: description.trim() || undefined },
-      { onSuccess: () => { setDate(""); setDescription(""); } }
-    );
-  }
-
-  const currentDoctor = doctors.find((d) => d.user.id === selectedDoctor);
-
-  return (
-    <section className="rounded-xl bg-white dark:bg-gray-800 shadow-sm border border-slate-100 dark:border-gray-700 overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-100 dark:border-gray-700">
-        <h2 className="font-semibold text-slate-800 dark:text-white">Días libres por doctor</h2>
-        <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-          Fechas en que un doctor específico no trabaja. Esos días se bloquean para ese doctor, pero otros pueden seguir atendiendo.
-        </p>
-      </div>
-
-      <div className="p-6 space-y-5">
-        {isLoading ? (
-          <div className="flex justify-center py-4"><Spinner size="sm" /></div>
-        ) : doctors.length === 0 ? (
-          <p className="text-sm text-slate-400 dark:text-gray-500 text-center py-4">
-            No hay doctores registrados. Agrega usuarios con rol Dentista o Admin primero.
-          </p>
-        ) : (
-          <>
-            {/* Doctor tabs */}
-            <div className="flex flex-wrap gap-2">
-              {doctors.map((d) => (
-                <button
-                  key={d.user.id}
-                  onClick={() => setSelectedDoctor(d.user.id)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    selectedDoctor === d.user.id
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-600"
-                  }`}
-                >
-                  {d.user.full_name}
-                  <span className={`ml-1.5 text-xs opacity-70`}>
-                    ({ROLE_LABELS_SHORT[d.user.role] ?? d.user.role})
-                  </span>
-                  {d.days_off.length > 0 && (
-                    <span className={`ml-1.5 text-xs px-1.5 py-0.5 rounded-full ${
-                      selectedDoctor === d.user.id
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-200 dark:bg-gray-600 text-slate-500 dark:text-gray-400"
-                    }`}>
-                      {d.days_off.length}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* Add form */}
-            <div className="flex flex-col sm:flex-row items-end gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Fecha *</label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-                />
-              </div>
-              <div className="flex-1 w-full sm:w-auto">
-                <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Motivo (opcional)</label>
-                <input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-                  placeholder="Ej: Vacaciones, Congreso..."
-                  className="w-full h-9 rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 placeholder:text-slate-400"
-                />
-              </div>
-              <Button
-                onClick={handleAdd}
-                disabled={!date || !selectedDoctor}
-                loading={addDayOff.isPending}
-                className="shrink-0"
-              >
-                <Plus size={15} />
-                Agregar día libre
-              </Button>
-            </div>
-
-            {/* Days off list for selected doctor */}
-            {currentDoctor && (
-              currentDoctor.days_off.length === 0 ? (
-                <p className="text-sm text-slate-400 dark:text-gray-500 text-center py-3">
-                  {currentDoctor.user.full_name} no tiene días libres registrados.
-                </p>
-              ) : (
-                <div className="rounded-xl border border-slate-100 dark:border-gray-700 divide-y divide-slate-100 dark:divide-gray-700 overflow-hidden">
-                  {[...currentDoctor.days_off]
-                    .sort((a, b) => a.date.localeCompare(b.date))
-                    .map((d) => {
-                      const [y, m, day] = d.date.split("-").map(Number);
-                      const dow = new Date(y, m - 1, day).getDay();
-                      const label = `${DAY_NAMES[dow]}, ${day} ${MONTHS_ES_SHORT[m - 1]} ${y}`;
-                      return (
-                        <div key={d.id} className="flex items-center justify-between px-4 py-3">
-                          <div>
-                            <p className="text-sm font-medium text-slate-700 dark:text-gray-200">{label}</p>
-                            {d.description && (
-                              <p className="text-xs text-slate-400 dark:text-gray-500 mt-0.5">{d.description}</p>
-                            )}
-                          </div>
-                          <button
-                            onClick={() => deleteDayOff.mutate({ userId: d.user_id, dayOffId: d.id })}
-                            disabled={deleteDayOff.isPending}
-                            className="text-slate-300 hover:text-red-500 transition-colors disabled:opacity-50"
-                            title="Eliminar"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                </div>
-              )
-            )}
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
 function ReservaOnlineGroup() {
   const { data: features, isLoading } = useClinicFeatures();
   if (isLoading) return null;
@@ -1302,8 +1253,7 @@ function ReservaOnlineGroup() {
   return (
     <>
       <WorkingHoursSection />
-      <HolidaysSection />
-      <DoctorDaysOffSection />
+      <DaysOffSection />
       <BookingTypesSection />
     </>
   );
@@ -1347,6 +1297,17 @@ function BookingTypesSection() {
     setDirty(true);
   }
 
+  function move(idx: number, dir: -1 | 1) {
+    const to = idx + dir;
+    setTypes(prev => {
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[to]] = [next[to], next[idx]];
+      return next;
+    });
+    setDirty(true);
+  }
+
   function addType() {
     const trimmed = newLabel.trim();
     if (!trimmed) return;
@@ -1365,7 +1326,7 @@ function BookingTypesSection() {
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-gray-700">
         <div>
           <h2 className="font-semibold text-slate-800 dark:text-white">Tipos de consulta</h2>
-          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Configura los tipos y su duración predeterminada en la agenda</p>
+          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Configura los tipos y su duración predeterminada en la agenda. Usa las flechas para ordenarlos como prefieras.</p>
         </div>
         {dirty && (
           <button
@@ -1380,12 +1341,31 @@ function BookingTypesSection() {
 
       <div className="p-6 space-y-3">
         <div className="flex items-center gap-3 pb-1">
+          <span className="w-6" />
           <span className="flex-1 text-xs font-medium text-slate-400 dark:text-gray-500">Nombre</span>
           <span className="w-28 text-xs font-medium text-slate-400 dark:text-gray-500">Duración</span>
           <span className="w-6" />
         </div>
         {types.map((t, idx) => (
           <div key={idx} className="flex items-center gap-3">
+            <div className="flex flex-col shrink-0 w-6 items-center">
+              <button
+                onClick={() => move(idx, -1)}
+                disabled={idx === 0}
+                className="text-slate-400 hover:text-blue-600 disabled:opacity-25 disabled:hover:text-slate-400 transition-colors"
+                title="Subir"
+              >
+                <ChevronUp size={14} />
+              </button>
+              <button
+                onClick={() => move(idx, 1)}
+                disabled={idx === types.length - 1}
+                className="text-slate-400 hover:text-blue-600 disabled:opacity-25 disabled:hover:text-slate-400 transition-colors"
+                title="Bajar"
+              >
+                <ChevronDown size={14} />
+              </button>
+            </div>
             <input
               value={t.label}
               onChange={(e) => updateLabel(idx, e.target.value)}

@@ -4,7 +4,7 @@ Servicio de Configuración de Clínica y Gestión de Usuarios.
 import uuid
 import secrets
 import string
-from datetime import date
+from datetime import date, time
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
@@ -96,7 +96,8 @@ async def bulk_update_working_hours(
 
 
 async def add_holiday(
-    db: AsyncSession, clinic_id: uuid.UUID, holiday_date: date, description: str | None
+    db: AsyncSession, clinic_id: uuid.UUID, holiday_date: date, description: str | None,
+    available_until: time | None = None,
 ) -> ClinicHoliday:
     exists = await db.scalar(
         select(func.count(ClinicHoliday.clinic_id)).where(
@@ -111,6 +112,7 @@ async def add_holiday(
         clinic_id=clinic_id,
         date=holiday_date,
         description=description,
+        available_until=available_until,
     )
     db.add(holiday)
     await db.flush()
@@ -186,6 +188,7 @@ async def add_user_day_off(
     user_id: uuid.UUID,
     day_date: date,
     description: str | None,
+    available_until: time | None = None,
 ) -> UserDayOff:
     await _get_user(db, clinic_id, user_id)
     exists = await db.scalar(
@@ -202,6 +205,7 @@ async def add_user_day_off(
         clinic_id=clinic_id,
         date=day_date,
         description=description,
+        available_until=available_until,
     )
     db.add(day_off)
     await db.flush()

@@ -104,6 +104,8 @@ class ClinicHoliday(UUIDMixin, Base):
     )
     date: Mapped[Date] = mapped_column(Date, nullable=False)
     description: Mapped[str | None] = mapped_column(String(200))
+    # Si se define, la clínica atiende ese día solo hasta esta hora (null = día completo bloqueado)
+    available_until: Mapped[time | None] = mapped_column(Time, nullable=True)
 
     from datetime import datetime
     created_at: Mapped[datetime] = mapped_column(
@@ -125,6 +127,8 @@ class UserDayOff(UUIDMixin, Base):
     )
     date: Mapped[date_type] = mapped_column(Date, nullable=False)
     description: Mapped[str | None] = mapped_column(String(200))
+    # Si se define, el doctor atiende ese día solo hasta esta hora (null = día completo libre)
+    available_until: Mapped[time | None] = mapped_column(Time, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default="now()"
     )

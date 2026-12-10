@@ -79,11 +79,13 @@ class WorkingHoursBulkUpdate(BaseModel):
 class HolidayCreate(BaseModel):
     date: date
     description: str | None = None
+    available_until: time | None = None
 
 
 class UserDayOffCreate(BaseModel):
     date: date
     description: str | None = None
+    available_until: time | None = None
 
 
 # ─── Usuarios ─────────────────────────────────────────────────────────────────

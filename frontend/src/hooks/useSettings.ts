@@ -122,6 +122,8 @@ export interface ClinicHoliday {
   id: string;
   date: string;
   description: string | null;
+  /** "HH:MM": solo se atiende hasta esa hora. null = todo el día no disponible. */
+  available_until: string | null;
 }
 
 export function useClinicHolidays() {
@@ -138,7 +140,7 @@ export function useClinicHolidays() {
 export function useAddHoliday() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { date: string; description?: string }) => {
+    mutationFn: async (body: { date: string; description?: string; available_until?: string | null }) => {
       const { data } = await apiClient.post<{ data: ClinicHoliday }>("/api/v1/settings/holidays", body);
       return data.data;
     },
@@ -173,6 +175,7 @@ export interface UserDayOff {
   user_id: string;
   date: string;
   description: string | null;
+  available_until: string | null;
 }
 
 export interface DoctorWithDaysOff {
@@ -199,8 +202,8 @@ export function useDoctorsDaysOff() {
 export function useAddUserDayOff() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, date, description }: { userId: string; date: string; description?: string }) => {
-      const { data } = await apiClient.post<{ data: UserDayOff }>(`/api/v1/users/${userId}/days-off`, { date, description });
+    mutationFn: async ({ userId, date, description, available_until }: { userId: string; date: string; description?: string; available_until?: string | null }) => {
+      const { data } = await apiClient.post<{ data: UserDayOff }>(`/api/v1/users/${userId}/days-off`, { date, description, available_until });
       return data.data;
     },
     onSuccess: () => {

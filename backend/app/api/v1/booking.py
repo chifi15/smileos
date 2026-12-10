@@ -237,13 +237,16 @@ async def get_available_days(
     first_day = date(year, mon, 1)
     last_day = date(year, mon, days_in_month)
 
-    holiday_dates = set((await db.execute(
-        select(ClinicHoliday.date).where(
+    holiday_rows = (await db.execute(
+        select(ClinicHoliday.date, ClinicHoliday.available_until).where(
             ClinicHoliday.clinic_id == clinic.id,
             ClinicHoliday.date >= first_day,
             ClinicHoliday.date <= last_day,
         )
-    )).scalars().all())
+    )).all()
+    # Solo los festivos de día completo bloquean; los parciales limitan el horario
+    holiday_dates = {r.date for r in holiday_rows if r.available_until is None}
+    holiday_limit = {r.date: r.available_until for r in holiday_rows if r.available_until is not None}
 
     dentist_filter = [
         User.clinic_id == clinic.id,
@@ -260,15 +263,19 @@ async def get_available_days(
     # Días libres de cada doctor en el mes — {user_id: set(dates)}
     dentist_ids = [d.id for d in dentists]
     days_off_rows = (await db.execute(
-        select(UserDayOff.user_id, UserDayOff.date).where(
+        select(UserDayOff.user_id, UserDayOff.date, UserDayOff.available_until).where(
             UserDayOff.user_id.in_(dentist_ids),
             UserDayOff.date >= first_day,
             UserDayOff.date <= last_day,
         )
     )).all()
-    days_off_by_dentist: dict = {}
+    days_off_by_dentist: dict = {}   # día completo
+    partial_by_dentist: dict = {}    # {(user_id, date): hora límite}
     for row in days_off_rows:
-        days_off_by_dentist.setdefault(row.user_id, set()).add(row.date)
+        if row.available_until is None:
+            days_off_by_dentist.setdefault(row.user_id, set()).add(row.date)
+        else:
+            partial_by_dentist[(row.user_id, row.date)] = row.available_until
 
     _TZ = ZoneInfo("America/Managua")
     month_start_utc = datetime(year, mon, 1, tzinfo=_TZ).astimezone(timezone.utc)
@@ -308,11 +315,31 @@ async def get_available_days(
         if not dentists:
             continue
 
+        # Doctores disponibles ese día (excluyendo quienes tienen el día completo libre)
+        available_dentists = [
+            doc for doc in dentists
+            if d not in days_off_by_dentist.get(doc.id, set())
+        ]
+        if not available_dentists:
+            continue
+
+        # Hora límite del día: la clínica puede cerrar antes y cada doctor puede atender solo hasta cierta hora.
+        # Gana el doctor que atiende más tarde (basta que uno pueda para que el día esté disponible).
+        def _doc_limit(doc):
+            return partial_by_dentist.get((doc.id, d))
+        if any(_doc_limit(doc) is None for doc in available_dentists):
+            doc_limit = None
+        else:
+            doc_limit = max(_doc_limit(doc) for doc in available_dentists)
+        limits = [x for x in (holiday_limit.get(d), doc_limit) if x is not None]
+        day_limit = min(limits) if limits else None
+
         def _slots(open_t, close_t):
             if not open_t or not close_t:
                 return []
+            if day_limit is not None and day_limit < close_t:
+                close_t = day_limit
             result = []
-            from datetime import time as _time
             cursor = datetime(year, mon, day_num, open_t.hour, open_t.minute, tzinfo=_TZ).astimezone(timezone.utc)
             close_utc = datetime(year, mon, day_num, close_t.hour, close_t.minute, tzinfo=_TZ).astimezone(timezone.utc)
             while cursor + timedelta(minutes=duration) <= close_utc:
@@ -322,14 +349,6 @@ async def get_available_days(
 
         possible = _slots(wh.morning_open, wh.morning_close) + _slots(wh.afternoon_open, wh.afternoon_close)
         if not possible:
-            continue
-
-        # Dentistas disponibles ese día (excluyendo quienes tienen día libre)
-        available_dentists = [
-            doc for doc in dentists
-            if d not in days_off_by_dentist.get(doc.id, set())
-        ]
-        if not available_dentists:
             continue
 
         day_booked = appts_by_date.get(d, [])

@@ -101,6 +101,7 @@ def _serialize_holiday(h) -> dict:
         "id": str(h.id),
         "date": h.date.isoformat(),
         "description": h.description,
+        "available_until": h.available_until.strftime("%H:%M") if h.available_until else None,
     }
 
 
@@ -110,6 +111,7 @@ def _serialize_day_off(d) -> dict:
         "user_id": str(d.user_id),
         "date": d.date.isoformat(),
         "description": d.description,
+        "available_until": d.available_until.strftime("%H:%M") if d.available_until else None,
     }
 
 
@@ -243,7 +245,7 @@ async def add_holiday(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     holiday = await settings_service.add_holiday(
-        db, user.clinic_id, body.date, body.description
+        db, user.clinic_id, body.date, body.description, body.available_until
     )
     return {"success": True, "data": _serialize_holiday(holiday)}
 
@@ -359,7 +361,7 @@ async def add_user_day_off(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     day_off = await settings_service.add_user_day_off(
-        db, user.clinic_id, user_id, body.date, body.description
+        db, user.clinic_id, user_id, body.date, body.description, body.available_until
     )
     return {"success": True, "data": _serialize_day_off(day_off)}
 

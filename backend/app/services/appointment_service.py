@@ -49,8 +49,13 @@ async def _validate_slot(
             ClinicHoliday.date == appt_date,
         )
     )
-    if holiday:
-        raise ValidationError(f"El {appt_date} es día festivo: {holiday.description or 'Día no laborable'}.")
+    appt_end_local = (local_dt + timedelta(minutes=duration_minutes)).time()
+    if holiday and (holiday.available_until is None or appt_end_local > holiday.available_until):
+        if holiday.available_until is None:
+            raise ValidationError(f"El {appt_date} es día festivo: {holiday.description or 'Día no laborable'}.")
+        raise ValidationError(
+            f"El {appt_date} la clínica solo atiende hasta las {holiday.available_until.strftime('%H:%M')}."
+        )
 
     # 1b. Día libre del doctor
     doctor_day_off = await db.scalar(
@@ -60,10 +65,16 @@ async def _validate_slot(
         )
     )
     if doctor_day_off:
-        raise ValidationError(
-            f"El doctor no está disponible el {appt_date}"
-            + (f": {doctor_day_off.description}" if doctor_day_off.description else ".")
-        )
+        if doctor_day_off.available_until is None:
+            raise ValidationError(
+                f"El doctor no está disponible el {appt_date}"
+                + (f": {doctor_day_off.description}" if doctor_day_off.description else ".")
+            )
+        if appt_end_local > doctor_day_off.available_until:
+            raise ValidationError(
+                f"El doctor el {appt_date} solo atiende hasta las "
+                f"{doctor_day_off.available_until.strftime('%H:%M')}."
+            )
 
     # 2. Solapamiento con otras citas del mismo dentista
     end_at = _end_time(scheduled_at, duration_minutes)
@@ -342,7 +353,7 @@ async def get_available_slots(
             ClinicHoliday.date == slot_date,
         )
     )
-    if holiday:
+    if holiday and holiday.available_until is None:
         return []
 
     doctor_day_off = await db.scalar(
@@ -351,8 +362,12 @@ async def get_available_slots(
             UserDayOff.date == slot_date,
         )
     )
-    if doctor_day_off:
+    if doctor_day_off and doctor_day_off.available_until is None:
         return []
+
+    # Hora límite del día (la más temprana entre clínica y doctor), si hay horario parcial
+    limits = [x.available_until for x in (holiday, doctor_day_off) if x is not None and x.available_until]
+    day_limit = min(limits) if limits else None
 
     # Citas existentes del dentista ese día
     day_start = datetime(slot_date.year, slot_date.month, slot_date.day, tzinfo=CLINIC_TZ).astimezone(timezone.utc)
@@ -372,6 +387,8 @@ async def get_available_slots(
     def _slots_from_range(open_t: time | None, close_t: time | None) -> list[str]:
         if not open_t or not close_t:
             return []
+        if day_limit is not None and day_limit < close_t:
+            close_t = day_limit
         slots = []
         cursor = datetime(slot_date.year, slot_date.month, slot_date.day,
                           open_t.hour, open_t.minute, tzinfo=CLINIC_TZ)
