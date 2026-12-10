@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { Building2, Users, Copy, CheckCircle2, UserPlus, Plus, Pencil, Check, X, Trash2, Download, Shield, CalendarDays, RefreshCw, ExternalLink, Unplug, CreditCard, Zap, QrCode, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
+import { Building2, Users, Copy, CheckCircle2, UserPlus, Plus, Pencil, Check, X, Trash2, Download, Shield, CalendarDays, RefreshCw, ExternalLink, Unplug, CreditCard, Zap, QrCode, GripVertical } from "lucide-react";
 import toast from "react-hot-toast";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
@@ -1339,17 +1339,6 @@ function BookingTypesSection() {
     setDirty(true);
   }
 
-  function move(idx: number, dir: -1 | 1) {
-    const to = idx + dir;
-    setTypes(prev => {
-      if (to < 0 || to >= prev.length) return prev;
-      const next = [...prev];
-      [next[idx], next[to]] = [next[to], next[idx]];
-      return next;
-    });
-    setDirty(true);
-  }
-
   function addType() {
     const trimmed = newLabel.trim();
     if (!trimmed) return;
@@ -1368,7 +1357,7 @@ function BookingTypesSection() {
       <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-gray-700">
         <div>
           <h2 className="font-semibold text-slate-800 dark:text-white">Tipos de consulta</h2>
-          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Configura los tipos y su duración predeterminada en la agenda. Arrástralos (o usa las flechas) para ordenarlos como prefieras.</p>
+          <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">Configura los tipos y su duración predeterminada en la agenda. Arrástralos con el ícono de la izquierda para ordenarlos como prefieras.</p>
         </div>
         {dirty && (
           <button
@@ -1384,7 +1373,6 @@ function BookingTypesSection() {
       <div className="p-6 space-y-3">
         <div className="flex items-center gap-3 pb-1">
           <span className="w-4" />
-          <span className="w-6" />
           <span className="flex-1 text-xs font-medium text-slate-400 dark:text-gray-500">Nombre</span>
           <span className="w-28 text-xs font-medium text-slate-400 dark:text-gray-500">Duración</span>
           <span className="w-6" />
@@ -1402,24 +1390,6 @@ function BookingTypesSection() {
             >
               <GripVertical size={16} />
             </button>
-            <div className="flex flex-col shrink-0 w-6 items-center">
-              <button
-                onClick={() => move(idx, -1)}
-                disabled={idx === 0}
-                className="text-slate-400 hover:text-blue-600 disabled:opacity-25 disabled:hover:text-slate-400 transition-colors"
-                title="Subir"
-              >
-                <ChevronUp size={14} />
-              </button>
-              <button
-                onClick={() => move(idx, 1)}
-                disabled={idx === types.length - 1}
-                className="text-slate-400 hover:text-blue-600 disabled:opacity-25 disabled:hover:text-slate-400 transition-colors"
-                title="Bajar"
-              >
-                <ChevronDown size={14} />
-              </button>
-            </div>
             <input
               value={t.label}
               onChange={(e) => updateLabel(idx, e.target.value)}
