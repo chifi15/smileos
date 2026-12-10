@@ -76,20 +76,28 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     event?: CalendarEvent; // solo filas que vienen de Google Calendar
   };
   const ownKeys = new Set(ownAppts.map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()));
+  // Reservas online (sin ficha): se cruzan con su evento de Google para poder vincular al paciente
+  const eventByKey = new Map(calEvents.map((e) => [e.start_at.slice(0, 16) + "|" + e.title.toLowerCase(), e]));
   const rows: Row[] = [
     ...ownAppts
       .filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.status !== "no_show")
-      .map((a) => ({
-        key: `a-${a.id}`,
-        scheduled_at: a.scheduled_at,
-        patient_name: a.patient_name,
-        dentist_name: a.dentist_name,
-        contact_phone: a.contact_phone ?? a.guest_phone ?? null,
-        trato: treatment(a.patient_gender, a.patient_birth_date),
-      })),
+      .map((a) => {
+        const isGuest = !!a.guest_phone || a.patient_id === "None";
+        const ev = isGuest ? eventByKey.get(a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()) : undefined;
+        return {
+          key: `a-${a.id}`,
+          scheduled_at: a.scheduled_at,
+          patient_name: ev?.patient_name ?? a.patient_name,
+          dentist_name: a.dentist_name,
+          contact_phone: a.contact_phone ?? a.guest_phone ?? ev?.patient_phone ?? null,
+          trato: treatment(a.patient_gender ?? ev?.patient_gender ?? null, a.patient_birth_date ?? ev?.patient_birth_date ?? null),
+          event: ev,
+        };
+      }),
     ...calEvents
       .filter((e) => format(parseISO(e.start_at), "yyyy-MM-dd") === day)
       .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + (e.patient_name ?? e.title).toLowerCase()))
+      .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + e.title.toLowerCase()))
       .map((e) => ({
         event: e,
         key: `g-${e.id}`,
