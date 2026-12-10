@@ -525,6 +525,7 @@ async def create_booking_request(
         guest_phone=body.guest_phone.strip() or None,
         reason=body.reason.strip() or None,
         status="scheduled",
+        gcal_color_id=available_dentist.gcal_color_id,
     )
     db.add(appointment)
     await db.commit()

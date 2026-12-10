@@ -144,6 +144,12 @@ async def create_appointment(
     await ensure_in_clinic(db, User, data.dentist_id, clinic_id, "Doctor")
     await _validate_slot(db, clinic_id, data.dentist_id, scheduled_at, data.duration_minutes)
 
+    # Si no se eligió un color, usar el color asignado al doctor
+    color_id = data.gcal_color_id
+    if not color_id:
+        dentist = await db.get(User, data.dentist_id)
+        color_id = dentist.gcal_color_id if dentist else None
+
     appt = Appointment(
         clinic_id=clinic_id,
         patient_id=data.patient_id,
@@ -156,7 +162,7 @@ async def create_appointment(
         status="scheduled",
         reason=data.reason,
         notes=data.notes,
-        gcal_color_id=data.gcal_color_id,
+        gcal_color_id=color_id,
     )
     db.add(appt)
     await db.flush()
