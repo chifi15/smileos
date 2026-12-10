@@ -426,9 +426,8 @@ export default function BookingPage() {
                 )}
               </div>
               <div>
-                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Motivo de consulta</label>
+                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Motivo de consulta (opcional)</label>
                 <textarea
-                  required
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="¿Cuál es el motivo por el que acude a la clínica?"
