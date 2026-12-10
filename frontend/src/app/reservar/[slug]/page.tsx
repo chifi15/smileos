@@ -200,7 +200,15 @@ export default function BookingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
+    const nameParts = name.trim().split(/\s+/).filter(Boolean);
+    if (nameParts.length < 2) {
+      setSubmitError("Escribe al menos un nombre y un apellido.");
+      return;
+    }
+    if (phone.replace(/\D/g, "").length < 7) {
+      setSubmitError("Escribe un número de teléfono válido.");
+      return;
+    }
     setSubmitting(true);
     setSubmitError("");
     try {
@@ -355,13 +363,13 @@ export default function BookingPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Nombre */}
               <div>
-                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Nombre completo</label>
+                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Nombre y apellido</label>
                 <input
                   required
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Tu nombre completo"
+                  placeholder="Ej: María López"
                   className={`w-full h-10 rounded-lg border px-3 text-sm focus:outline-none focus:ring-2 ${input}`}
                 />
               </div>

@@ -427,8 +427,10 @@ async def create_booking_request(
 ):
     clinic = await _get_clinic(clinic_slug, db)
 
-    if not body.guest_name.strip():
-        raise HTTPException(status_code=422, detail="El nombre es obligatorio")
+    if len(body.guest_name.split()) < 2:
+        raise HTTPException(status_code=422, detail="Escribe al menos un nombre y un apellido.")
+    if sum(c.isdigit() for c in body.guest_phone) < 7:
+        raise HTTPException(status_code=422, detail="El número de teléfono es obligatorio.")
 
     try:
         slot_date = date.fromisoformat(body.date)
