@@ -363,7 +363,7 @@ export default function BookingPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Nombre */}
               <div>
-                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Nombre y apellido</label>
+                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Nombre completo</label>
                 <input
                   required
                   type="text"
@@ -375,7 +375,7 @@ export default function BookingPage() {
               </div>
               {/* Teléfono con código de país */}
               <div>
-                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Teléfono</label>
+                <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Teléfono (Con WhatsApp)</label>
                 <div className="flex gap-2">
                   <select
                     value={countryCode}
