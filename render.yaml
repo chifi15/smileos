@@ -31,7 +31,7 @@ services:
       - key: LOCAL_MEDIA_PATH
         value: /tmp/smileos-media
       - key: FRONTEND_URL
-        value: https://smileos-six.vercel.app
+        value: https://smileosapp.com
 
   # ── Staging (rama develop) ─────────────────────────────────────────────────
   - type: web

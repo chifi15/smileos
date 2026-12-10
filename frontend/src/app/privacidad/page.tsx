@@ -17,10 +17,10 @@ export default function PrivacyPage() {
         <Section title="1. Quiénes somos y nuestro papel">
           <p>
             SmileOS es un sistema de gestión para clínicas dentales desarrollado por Cristofher Munguía.
-            Operamos el servicio disponible en <strong>smileos-six.vercel.app</strong>. Para consultas
+            Operamos el servicio disponible en <strong>smileosapp.com</strong>. Para consultas
             de privacidad puedes contactarnos en{" "}
-            <a href="mailto:cristofermunguia1588@gmail.com" className="text-blue-600 hover:underline">
-              cristofermunguia1588@gmail.com
+            <a href="mailto:contacto@smileosapp.com" className="text-blue-600 hover:underline">
+              contacto@smileosapp.com
             </a>.
           </p>
           <p>
@@ -179,8 +179,8 @@ export default function PrivacyPage() {
           <p>
             Las clínicas pueden acceder, exportar, corregir o pedir la eliminación de sus datos
             escribiendo a{" "}
-            <a href="mailto:cristofermunguia1588@gmail.com" className="text-blue-600 hover:underline">
-              cristofermunguia1588@gmail.com
+            <a href="mailto:contacto@smileosapp.com" className="text-blue-600 hover:underline">
+              contacto@smileosapp.com
             </a>.
           </p>
           <p>

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   },
 };
 
-const CONTACT_EMAIL = "cristofermunguia1588@gmail.com";
+const CONTACT_EMAIL = "contacto@smileosapp.com";
 
 const FEATURES = [
   {

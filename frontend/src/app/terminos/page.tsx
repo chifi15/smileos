@@ -18,8 +18,8 @@ export default function TermsPage() {
           <p>
             Al acceder o usar SmileOS, aceptas estas Condiciones del Servicio. Si no estás de acuerdo,
             no utilices el servicio. SmileOS es operado por Cristofher Munguía. Puedes contactarnos en{" "}
-            <a href="mailto:cristofermunguia1588@gmail.com" className="text-blue-600 hover:underline">
-              cristofermunguia1588@gmail.com
+            <a href="mailto:contacto@smileosapp.com" className="text-blue-600 hover:underline">
+              contacto@smileosapp.com
             </a>.
           </p>
         </Section>
