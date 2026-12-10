@@ -28,6 +28,84 @@ async def _get_clinic(slug: str, db: AsyncSession) -> Clinic:
     return clinic
 
 
+_DEFAULT_APPT_TYPES = [
+    {"value": "primera_consulta", "label": "Consulta",   "duration_minutes": 30},
+    {"value": "control",          "label": "Control",    "duration_minutes": 30},
+    {"value": "limpieza",         "label": "Profilaxis", "duration_minutes": 60},
+    {"value": "extraccion",       "label": "Extracción", "duration_minutes": 45},
+    {"value": "emergencia",       "label": "Emergencia", "duration_minutes": 30},
+]
+
+
+def _appt_types(settings) -> list[dict]:
+    if settings and settings.booking_appointment_types:
+        return settings.booking_appointment_types
+    return _DEFAULT_APPT_TYPES
+
+
+def _type_duration(t: dict, fallback: int) -> int:
+    d = t.get("duration_minutes")
+    return int(d) if d else fallback
+
+
+def _duration_for_type(types: list[dict], value: str, fallback: int) -> int:
+    for t in types:
+        if t.get("value") == value:
+            return _type_duration(t, fallback)
+    return fallback
+
+
+def _distinct_durations(types: list[dict], fallback: int) -> list[int]:
+    ds = sorted({_type_duration(t, fallback) for t in types})
+    return ds or [fallback]
+
+
+async def _day_conflict_data(db: AsyncSession, clinic_id, slot_date: date):
+    """Eventos de Google Calendar y citas de toda la clínica ese día (comparte una sola sala)."""
+    day_start_utc = datetime(
+        slot_date.year, slot_date.month, slot_date.day, tzinfo=CLINIC_TZ
+    ).astimezone(timezone.utc)
+    day_end_utc = day_start_utc + timedelta(days=1)
+
+    gcal_events = (await db.execute(
+        select(CalendarEvent.start_at, CalendarEvent.end_at).where(
+            CalendarEvent.clinic_id == clinic_id,
+            CalendarEvent.start_at < day_end_utc,
+            CalendarEvent.end_at > day_start_utc,
+        )
+    )).all()
+
+    all_clinic_appts = (await db.execute(
+        select(Appointment.scheduled_at, Appointment.duration_minutes).where(
+            Appointment.clinic_id == clinic_id,
+            Appointment.scheduled_at >= day_start_utc,
+            Appointment.scheduled_at < day_end_utc,
+            Appointment.status.not_in(["cancelled", "no_show"]),
+            Appointment.deleted_at.is_(None),
+        )
+    )).all()
+    clinic_booked = [(r.scheduled_at, r.duration_minutes) for r in all_clinic_appts]
+    return gcal_events, clinic_booked
+
+
+def _slot_conflicts(slot: str, slot_date: date, dur: int, gcal_events, clinic_booked) -> bool:
+    h, m = map(int, slot.split(":"))
+    slot_start = datetime(
+        slot_date.year, slot_date.month, slot_date.day, h, m, tzinfo=CLINIC_TZ
+    ).astimezone(timezone.utc)
+    slot_end = slot_start + timedelta(minutes=dur)
+    if any(slot_start < ev_end and slot_end > ev_start for ev_start, ev_end in gcal_events):
+        return True
+    return any(
+        slot_start < _aware(b_start) + timedelta(minutes=b_dur) and slot_end > _aware(b_start)
+        for b_start, b_dur in clinic_booked
+    )
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
 # ─── Info de la clínica ──────────────────────────────────────────────────────
 
 @router.get("/{clinic_slug}")
@@ -53,14 +131,7 @@ async def get_booking_info(
         ).order_by(User.full_name)
     )).scalars().all()
 
-    default_types = [
-        {"value": "primera_consulta", "label": "Consulta",   "duration_minutes": 30},
-        {"value": "control",          "label": "Control",    "duration_minutes": 30},
-        {"value": "limpieza",         "label": "Profilaxis", "duration_minutes": 60},
-        {"value": "extraccion",       "label": "Extracción", "duration_minutes": 45},
-        {"value": "emergencia",       "label": "Emergencia", "duration_minutes": 30},
-    ]
-    appt_types = (settings.booking_appointment_types if settings and settings.booking_appointment_types else default_types)
+    appt_types = _appt_types(settings)
 
     return {
         "success": True,
@@ -114,8 +185,9 @@ async def get_booking_slots(
     settings = await db.scalar(
         select(ClinicSettings).where(ClinicSettings.clinic_id == clinic.id)
     )
-    duration = settings.default_appointment_duration_minutes if settings else 60
-    # Slots aparecen cada 'duration' minutos (ej. cada 60 min si la cita dura 60 min)
+    default_duration = settings.default_appointment_duration_minutes if settings else 60
+    types = _appt_types(settings)
+    durations = _distinct_durations(types, default_duration)
     slot_size = 60  # pacientes ven horarios cada hora
 
     # Filtrar por dentista específico si se indica
@@ -135,64 +207,26 @@ async def get_booking_slots(
     if not dentists:
         return {"success": True, "data": {"slots": [], "slot_dentist": {}}}
 
-    # Eventos de Google Calendar para ese día (bloquean disponibilidad)
-    day_start_utc = datetime(
-        slot_date.year, slot_date.month, slot_date.day, tzinfo=CLINIC_TZ
-    ).astimezone(timezone.utc)
-    day_end_utc = day_start_utc + timedelta(days=1)
+    # Eventos de Google Calendar y citas de toda la clínica ese día (una sola sala)
+    gcal_events, clinic_booked = await _day_conflict_data(db, clinic.id, slot_date)
 
-    gcal_events = (await db.execute(
-        select(CalendarEvent.start_at, CalendarEvent.end_at).where(
-            CalendarEvent.clinic_id == clinic.id,
-            CalendarEvent.start_at < day_end_utc,
-            CalendarEvent.end_at > day_start_utc,
-        )
-    )).all()
-
-    # Todas las citas de la clínica ese día (cualquier doctor) — la clínica
-    # comparte una sola sala, por lo que si algún doctor está ocupado ese slot
-    # no está disponible para nadie más.
-    all_clinic_appts = (await db.execute(
-        select(Appointment.scheduled_at, Appointment.duration_minutes).where(
-            Appointment.clinic_id == clinic.id,
-            Appointment.scheduled_at >= day_start_utc,
-            Appointment.scheduled_at < day_end_utc,
-            Appointment.status.not_in(["cancelled", "no_show"]),
-            Appointment.deleted_at.is_(None),
-        )
-    )).all()
-    clinic_booked = [(r.scheduled_at, r.duration_minutes) for r in all_clinic_appts]
-
-    all_slots: set[str] = set()
+    # Para cada hora: el tratamiento más largo (en minutos) que cabe ahí
+    slot_max: dict[str, int] = {}
     slot_dentist: dict[str, str] = {}
 
     for dentist in dentists:
-        dentist_slots = await get_available_slots(
-            db, clinic.id, dentist.id, slot_date, duration, slot_size
-        )
-        for s in dentist_slots:
-            h, m = map(int, s.split(":"))
-            slot_start = datetime(
-                slot_date.year, slot_date.month, slot_date.day, h, m, tzinfo=CLINIC_TZ
-            ).astimezone(timezone.utc)
-            slot_end = slot_start + timedelta(minutes=duration)
-
-            gcal_conflict = any(
-                slot_start < ev_end and slot_end > ev_start
-                for ev_start, ev_end in gcal_events
+        for dur in durations:
+            dentist_slots = await get_available_slots(
+                db, clinic.id, dentist.id, slot_date, dur, slot_size
             )
+            for s_ in dentist_slots:
+                if _slot_conflicts(s_, slot_date, dur, gcal_events, clinic_booked):
+                    continue
+                if dur > slot_max.get(s_, 0):
+                    slot_max[s_] = dur
+                slot_dentist.setdefault(s_, str(dentist.id))
 
-            # Bloquear si cualquier doctor de la clínica ya tiene cita en ese slot
-            clinic_conflict = any(
-                slot_start < b_start + timedelta(minutes=b_dur) and slot_end > b_start
-                for b_start, b_dur in clinic_booked
-            )
-
-            if not gcal_conflict and not clinic_conflict:
-                all_slots.add(s)
-                if s not in slot_dentist:
-                    slot_dentist[s] = str(dentist.id)
-
+    all_slots = set(slot_max)
     sorted_slots = sorted(all_slots)
     return {
         "success": True,
@@ -200,6 +234,7 @@ async def get_booking_slots(
             "date": date_str,
             "slots": sorted_slots,
             "slot_dentist": slot_dentist,
+            "slot_max_minutes": slot_max,
         },
     }
 
@@ -225,7 +260,8 @@ async def get_available_days(
         raise HTTPException(status_code=422, detail="month debe ser YYYY-MM")
 
     settings = await db.scalar(select(ClinicSettings).where(ClinicSettings.clinic_id == clinic.id))
-    duration = settings.default_appointment_duration_minutes if settings else 60
+    default_duration = settings.default_appointment_duration_minutes if settings else 60
+    duration = min(_distinct_durations(_appt_types(settings), default_duration))
     slot_size = 60
 
     wh_rows = (await db.execute(
@@ -410,7 +446,9 @@ async def create_booking_request(
     settings = await db.scalar(
         select(ClinicSettings).where(ClinicSettings.clinic_id == clinic.id)
     )
-    duration = settings.default_appointment_duration_minutes if settings else 60
+    default_duration = settings.default_appointment_duration_minutes if settings else 60
+    types = _appt_types(settings)
+    duration = _duration_for_type(types, body.appointment_type, default_duration)
     slot_size = 60  # pacientes ven horarios cada hora
 
     # Buscar dentistas disponibles (respetando preferencia del paciente)
@@ -430,16 +468,33 @@ async def create_booking_request(
     if not dentists:
         raise HTTPException(status_code=422, detail="No hay dentistas disponibles")
 
+    gcal_events, clinic_booked = await _day_conflict_data(db, clinic.id, slot_date)
+
     available_dentist = None
     for dentist in dentists:
         slots = await get_available_slots(
             db, clinic.id, dentist.id, slot_date, duration, slot_size
         )
-        if body.time in slots:
+        if body.time in slots and not _slot_conflicts(body.time, slot_date, duration, gcal_events, clinic_booked):
             available_dentist = dentist
             break
 
     if not available_dentist:
+        # ¿Cabría un tratamiento más corto? Entonces el problema es la duración, no que esté ocupado.
+        shortest = min(_distinct_durations(types, default_duration))
+        if shortest < duration:
+            for dentist in dentists:
+                short_slots = await get_available_slots(
+                    db, clinic.id, dentist.id, slot_date, shortest, slot_size
+                )
+                if body.time in short_slots and not _slot_conflicts(body.time, slot_date, shortest, gcal_events, clinic_booked):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=(
+                            f"A esa hora no hay tiempo suficiente: este tratamiento dura aproximadamente "
+                            f"{duration} min. Elige otra hora o un tratamiento más corto."
+                        ),
+                    )
         raise HTTPException(status_code=409, detail="El horario ya no está disponible")
 
     scheduled_at = datetime(

@@ -43,9 +43,9 @@ interface ClinicInfo {
   default_duration: number; slot_size: number;
   working_days: { day: number; is_working: boolean }[];
   dentists: Dentist[];
-  appointment_types: { value: string; label: string }[];
+  appointment_types: { value: string; label: string; duration_minutes?: number }[];
 }
-interface SlotsData { slots: string[] }
+interface SlotsData { slots: string[]; slot_max_minutes?: Record<string, number> }
 type Step = "doctor" | "calendar" | "slots" | "form" | "done";
 
 function isoDate(y: number, m: number, d: number) {
@@ -73,6 +73,7 @@ export default function BookingPage() {
   const [selectedDentist, setSelectedDentist] = useState<Dentist | null>(null);
   const [selectedDate, setSelectedDate]       = useState<string | null>(null);
   const [slots, setSlots]                     = useState<string[]>([]);
+  const [slotMax, setSlotMax]                 = useState<Record<string, number>>({});
   const [loadingSlots, setLoadingSlots]       = useState(false);
   const [selectedSlot, setSelectedSlot]       = useState<string | null>(null);
   const [step, setStep]                       = useState<Step>("doctor");
@@ -157,12 +158,30 @@ export default function BookingPage() {
       const params: Record<string, string> = { date: dateStr };
       if (selectedDentist) params.dentist_id = selectedDentist.id;
       const r = await http.get(`/api/v1/booking/${slug}/slots`, { params });
-      setSlots((r.data.data as SlotsData).slots);
-    } catch { setSlots([]); }
+      const d = r.data.data as SlotsData;
+      setSlots(d.slots);
+      setSlotMax(d.slot_max_minutes ?? {});
+    } catch { setSlots([]); setSlotMax({}); }
     finally { setLoadingSlots(false); }
   }
 
-  function handleSelectSlot(slot: string) { setSelectedSlot(slot); setStep("form"); }
+  function typeFits(t: { duration_minutes?: number }, slot: string | null) {
+    if (!slot || !t.duration_minutes) return true;
+    const max = slotMax[slot];
+    return max === undefined || t.duration_minutes <= max;
+  }
+
+  function handleSelectSlot(slot: string) {
+    setSelectedSlot(slot);
+    // Si el tipo elegido no cabe en esta hora, pasar al primero que sí quepa
+    const types = clinic?.appointment_types ?? [];
+    const current = types.find((t) => t.value === apptType);
+    if (current && !typeFits(current, slot)) {
+      const fallback = types.find((t) => typeFits(t, slot));
+      if (fallback) setApptType(fallback.value);
+    }
+    setStep("form");
+  }
 
   function handleNewBooking() {
     setSelectedDentist(null);
@@ -382,13 +401,21 @@ export default function BookingPage() {
                   onChange={(e) => setApptType(e.target.value)}
                   className={`w-full h-10 rounded-lg border px-3 text-sm focus:outline-none focus:ring-2 ${input}`}
                 >
-                  {(clinic.appointment_types ?? []).map((t) => (
-                    <option key={t.value} value={t.value}
-                      className={dark ? "bg-gray-800 text-white" : "bg-white text-slate-800"}>
-                      {t.label}
-                    </option>
-                  ))}
+                  {(clinic.appointment_types ?? []).map((t) => {
+                    const fits = typeFits(t, selectedSlot);
+                    return (
+                      <option key={t.value} value={t.value} disabled={!fits}
+                        className={dark ? "bg-gray-800 text-white" : "bg-white text-slate-800"}>
+                        {t.label}{t.duration_minutes ? ` (≈ ${t.duration_minutes} min)` : ""}{fits ? "" : " — no cabe a esta hora"}
+                      </option>
+                    );
+                  })}
                 </select>
+                {selectedSlot && slotMax[selectedSlot] !== undefined && (clinic.appointment_types ?? []).some((t) => !typeFits(t, selectedSlot)) && (
+                  <p className={`text-xs mt-1 ${muted}`}>
+                    A las {selectedSlot} solo hay tiempo para tratamientos de hasta {slotMax[selectedSlot]} min. Para los más largos, elige otra hora.
+                  </p>
+                )}
               </div>
               <div>
                 <label className={`block text-xs font-medium mb-1 ${dark ? "text-gray-300" : "text-slate-600"}`}>Motivo de consulta</label>
@@ -435,17 +462,45 @@ export default function BookingPage() {
                 <button onClick={() => setStep("calendar")} className="mt-3 text-xs text-blue-400 hover:underline">Elegir otro día</button>
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {slots.map((slot) => (
-                  <button
-                    key={slot}
-                    onClick={() => handleSelectSlot(slot)}
-                    className={`h-10 rounded-xl border text-sm font-medium transition-colors ${slotBtn}`}
-                  >
-                    {slot}
-                  </button>
-                ))}
-              </div>
+              <>
+                {(clinic.appointment_types ?? []).some((t) => t.duration_minutes) && (
+                  <div className={`mb-4 rounded-xl border px-3 py-2 text-xs ${muted} ${dark ? "border-gray-700" : "border-slate-200"}`}>
+                    <p className="font-medium mb-1">Duración aproximada de cada tratamiento</p>
+                    <ul className="space-y-0.5">
+                      {(clinic.appointment_types ?? []).filter((t) => t.duration_minutes).map((t) => (
+                        <li key={t.value} className="flex justify-between gap-3">
+                          <span>{t.label}</span><span>≈ {t.duration_minutes} min</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="grid grid-cols-3 gap-2">
+                  {slots.map((slot) => {
+                    const longest = Math.max(0, ...(clinic.appointment_types ?? []).map((t) => t.duration_minutes ?? 0));
+                    const max = slotMax[slot];
+                    const limited = max !== undefined && longest > 0 && max < longest;
+                    return (
+                      <button
+                        key={slot}
+                        onClick={() => handleSelectSlot(slot)}
+                        className={`${limited ? "h-14" : "h-10"} rounded-xl border text-sm font-medium transition-colors ${slotBtn}`}
+                      >
+                        {slot}
+                        {limited && <span className="block text-[10px] font-normal opacity-70">hasta {max} min</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {slots.some((sl) => {
+                  const longest = Math.max(0, ...(clinic.appointment_types ?? []).map((t) => t.duration_minutes ?? 0));
+                  return slotMax[sl] !== undefined && longest > 0 && slotMax[sl] < longest;
+                }) && (
+                  <p className={`text-xs mt-3 ${muted}`}>
+                    En los horarios que indican &quot;hasta X min&quot; solo se pueden realizar tratamientos de esa duración o menos.
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}
