@@ -118,6 +118,7 @@ export function useEditAppointment(onSuccess?: () => void) {
         reason?: string | null;
         notes?: string | null;
         gcal_color_id?: string | null;
+        patient_id?: string | null;
       };
     }) => {
       const { data } = await apiClient.patch<{ data: AppointmentFull }>(
@@ -192,5 +193,29 @@ export function useRestoreAppointment() {
       toast.success("Cita restaurada.");
     },
     onError: () => toast.error("Error al restaurar la cita."),
+  });
+}
+
+
+export interface GuestMatchPerson { id: string; name: string; phone: string | null }
+export interface GuestMatch {
+  method: "telefono" | "nombre" | "ambiguo" | null;
+  confidence: number | null;
+  patient: GuestMatchPerson | null;
+  candidates: GuestMatchPerson[];
+}
+
+/** Para reservas online (sin ficha): paciente que coincide por teléfono o nombre. */
+export function useGuestMatches(dateFrom: string, dateTo: string) {
+  return useQuery({
+    queryKey: ["appointments", "guest-matches", dateFrom, dateTo],
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ data: Record<string, GuestMatch> }>(
+        "/api/v1/appointments/guest-matches",
+        { params: { date_from: dateFrom, date_to: dateTo } }
+      );
+      return data.data;
+    },
+    enabled: !!dateFrom && !!dateTo,
   });
 }

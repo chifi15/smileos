@@ -131,6 +131,46 @@ async def list_appointments(
     return {"success": True, "data": [_serialize(a) for a in appointments]}
 
 
+@router.get("/guest-matches")
+async def guest_matches(
+    user: Annotated[object, require_permission("view_appointments")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    date_from: date = Query(...),
+    date_to: date = Query(...),
+):
+    """Para las reservas online (sin ficha): paciente que coincide por teléfono o nombre."""
+    from app.models.appointment import Appointment as ApptModel
+    from app.services.calendar_matching import match_event
+    from app.services.calendar_service import _load_patients
+
+    appts = await appointment_service.list_appointments(
+        db, user.clinic_id, date_from=date_from, date_to=date_to
+    )
+    guests = [
+        a for a in appts
+        if a.patient_id is None and a.status in ("scheduled", "confirmed")
+    ]
+    if not guests:
+        return {"success": True, "data": {}}
+
+    patients = await _load_patients(db, user.clinic_id)
+    by_id = {p.id: p for p in patients}
+
+    def _info(p):
+        return {"id": str(p.id), "name": f"{p.first_name} {p.last_name}".strip(), "phone": p.phone}
+
+    out: dict = {}
+    for a in guests:
+        m = match_event(a.guest_name or "", a.guest_phone, None, patients)
+        out[str(a.id)] = {
+            "method": m.method,
+            "confidence": m.confidence if m.patient_id else None,
+            "patient": _info(by_id[m.patient_id]) if m.patient_id in by_id else None,
+            "candidates": [_info(by_id[c]) for c in m.candidates if c in by_id],
+        }
+    return {"success": True, "data": out}
+
+
 @router.get("/deleted")
 async def list_deleted_appointments(
     user: Annotated[object, require_permission("view_appointments")],

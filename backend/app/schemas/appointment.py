@@ -32,6 +32,7 @@ class AppointmentCreate(BaseModel):
 
 
 class AppointmentUpdate(BaseModel):
+    patient_id: uuid.UUID | None = None
     scheduled_at: datetime | None = None
     duration_minutes: int | None = None
     appointment_type: AppointmentType | None = None

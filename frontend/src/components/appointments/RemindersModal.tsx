@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { addDays, subDays, format, parseISO, differenceInYears } from "date-fns";
 import { es } from "date-fns/locale";
 import { X, MessageCircle, Check } from "lucide-react";
-import { useAppointments } from "@/hooks/useAppointments";
+import { useAppointments, useEditAppointment, useGuestMatches } from "@/hooks/useAppointments";
 import { useCalendarEvents, useCalendarStatus, useLinkCalendarEventPatient, CalendarEvent } from "@/hooks/useCalendar";
 import PatientSearch from "@/components/ui/PatientSearch";
 import Spinner from "@/components/ui/Spinner";
@@ -53,6 +53,9 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
   const [sent, setSent] = useState<Record<string, boolean>>({});
   const { data: ownAppts = [], isLoading: l1 } = useAppointments(day, day);
+  const { data: guestMatches = {} } = useGuestMatches(day, day);
+  const linkAppt = useEditAppointment();
+  const [apptPickerFor, setApptPickerFor] = useState<string | null>(null);
   const { data: calStatus } = useCalendarStatus();
   const calOn = calStatus?.configured ?? false;
   // El calendario guarda en UTC: se pide un día de margen y se filtra por día local
@@ -74,30 +77,26 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
     contact_phone: string | null;
     trato: string;
     event?: CalendarEvent; // solo filas que vienen de Google Calendar
+    apptId?: string;       // solo citas propias
+    isGuest?: boolean;     // reserva online sin ficha de paciente
   };
   const ownKeys = new Set(ownAppts.map((a) => a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()));
-  // Reservas online (sin ficha): se cruzan con su evento de Google para poder vincular al paciente
-  const eventByKey = new Map(calEvents.map((e) => [e.start_at.slice(0, 16) + "|" + e.title.toLowerCase(), e]));
   const rows: Row[] = [
     ...ownAppts
       .filter((a) => a.status !== "cancelled" && a.status !== "completed" && a.status !== "no_show")
-      .map((a) => {
-        const isGuest = !!a.guest_phone || a.patient_id === "None";
-        const ev = isGuest ? eventByKey.get(a.scheduled_at.slice(0, 16) + "|" + a.patient_name.toLowerCase()) : undefined;
-        return {
-          key: `a-${a.id}`,
-          scheduled_at: a.scheduled_at,
-          patient_name: ev?.patient_name ?? a.patient_name,
-          dentist_name: a.dentist_name,
-          contact_phone: a.contact_phone ?? a.guest_phone ?? ev?.patient_phone ?? null,
-          trato: treatment(a.patient_gender ?? ev?.patient_gender ?? null, a.patient_birth_date ?? ev?.patient_birth_date ?? null),
-          event: ev,
-        };
-      }),
+      .map((a) => ({
+        key: `a-${a.id}`,
+        scheduled_at: a.scheduled_at,
+        patient_name: a.patient_name,
+        dentist_name: a.dentist_name,
+        contact_phone: a.contact_phone ?? a.guest_phone ?? null,
+        trato: treatment(a.patient_gender, a.patient_birth_date),
+        apptId: a.id,
+        isGuest: !!guestMatches[a.id] || (!!a.guest_phone && a.patient_id === "None"),
+      })),
     ...calEvents
       .filter((e) => format(parseISO(e.start_at), "yyyy-MM-dd") === day)
       .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + (e.patient_name ?? e.title).toLowerCase()))
-      .filter((e) => !ownKeys.has(e.start_at.slice(0, 16) + "|" + e.title.toLowerCase()))
       .map((e) => ({
         event: e,
         key: `g-${e.id}`,
@@ -254,6 +253,76 @@ export default function RemindersModal({ onClose }: { onClose: () => void }) {
                       <span className="text-xs text-slate-400 dark:text-gray-500">Sin teléfono</span>
                     )}
                     </div>
+                    {a.isGuest && a.apptId && (() => {
+                      const gm = guestMatches[a.apptId!];
+                      const pct = gm?.confidence != null ? Math.round(gm.confidence * 100) : null;
+                      const label = !gm || !gm.method
+                        ? { text: "Reserva online · sin vincular a un paciente", cls: "text-red-600 dark:text-red-400" }
+                        : gm.method === "ambiguo"
+                          ? { text: "Reserva online · varios pacientes coinciden: elige uno", cls: "text-amber-700 dark:text-amber-400" }
+                          : gm.method === "telefono"
+                            ? { text: `Reserva online · coincide por teléfono con ${gm.patient?.name}`, cls: "text-green-700 dark:text-green-400" }
+                            : (pct ?? 100) < 90
+                              ? { text: `Reserva online · revisa: parecido por nombre con ${gm.patient?.name} (${pct} %)`, cls: "text-amber-700 dark:text-amber-400" }
+                              : { text: `Reserva online · coincide por nombre con ${gm.patient?.name} (${pct ?? 100} %)`, cls: "text-green-700 dark:text-green-400" };
+                      const open = apptPickerFor === a.key;
+                      const link = (patientId: string) => {
+                        linkAppt.mutate({ id: a.apptId!, body: { patient_id: patientId } });
+                        setApptPickerFor(null);
+                      };
+                      return (
+                        <div className="mt-2 pl-[4.75rem] space-y-2">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                            <span className={label.cls}>{label.text}</span>
+                            {gm?.patient && gm.method !== "ambiguo" && (
+                              <button
+                                type="button"
+                                disabled={linkAppt.isPending}
+                                onClick={() => link(gm.patient!.id)}
+                                className="font-medium text-green-700 hover:underline dark:text-green-400 disabled:opacity-60"
+                              >
+                                Vincular a {gm.patient.name}
+                              </button>
+                            )}
+                            {!open && (
+                              <button type="button" onClick={() => setApptPickerFor(a.key)} className="text-blue-600 dark:text-blue-400 hover:underline">
+                                Buscar otro paciente
+                              </button>
+                            )}
+                          </div>
+                          {gm?.method === "ambiguo" && gm.candidates.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {gm.candidates.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  disabled={linkAppt.isPending}
+                                  onClick={() => link(c.id)}
+                                  className="rounded-lg border border-slate-200 dark:border-gray-600 px-2.5 py-1 text-left text-xs text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-60"
+                                >
+                                  <span className="font-medium">{c.name}</span>
+                                  <span className="ml-1.5 text-slate-500 dark:text-gray-400">{c.phone || "sin teléfono"}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          {open && (
+                            <div className="flex items-start gap-2">
+                              <div className="flex-1">
+                                <PatientSearch
+                                  value={null}
+                                  placeholder="Buscar paciente por nombre o teléfono…"
+                                  onChange={(p) => { if (p) link(p.id); }}
+                                />
+                              </div>
+                              <button type="button" onClick={() => setApptPickerFor(null)} className="mt-2 text-xs text-slate-500 hover:underline dark:text-gray-400">
+                                Cancelar
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {a.event && (() => {
                       const ev = a.event;
                       const badge = linkBadge(ev);
