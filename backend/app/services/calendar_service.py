@@ -319,14 +319,15 @@ async def _sync_from_gcal_api(db: AsyncSession, settings, clinic_id: uuid.UUID, 
                 )
 
             rows = []
-            for item in active_items:
-                event_id = item.get("id", "")
+            active_ids = [i.get("id", "") for i in active_items if i.get("id")]
+            if active_ids:
                 await db.execute(
                     delete(CalendarEvent).where(
                         CalendarEvent.clinic_id == clinic_id,
-                        CalendarEvent.google_event_id == event_id,
+                        CalendarEvent.google_event_id.in_(active_ids),
                     )
                 )
+            for item in active_items:
                 row = _build_event_row(item, clinic_id, event_colors, calendar_default_color, smileos_times, patients, now, manual_links)
                 if row:
                     rows.append(row)
