@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import quote
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -103,7 +104,13 @@ def send_booking_notification_email(
     date_iso = local_dt.strftime("%Y-%m-%d")
     agenda_url = f"{settings.frontend_url}/appointments?date={date_iso}"
     wa_digits = "".join(c for c in (guest_phone or "") if c.isdigit())
-    wa_url = f"https://wa.me/{wa_digits}" if wa_digits else None
+    first_name = (guest_name or "").strip().split(" ")[0]
+    wa_text = (
+        f"Hola {first_name}, te escribe {clinic_name}. "
+        f"Recibimos tu reserva para el {date_str} a las {time_str} con {dentist_name}. "
+        "¿Nos confirmas que asistirás? ¡Gracias!"
+    )
+    wa_url = f"https://wa.me/{wa_digits}?text={quote(wa_text)}" if wa_digits else None
 
     reason_row = f"""
       <tr>
@@ -114,7 +121,7 @@ def send_booking_notification_email(
     phone_row = f"""
       <tr>
         <td style="padding:6px 0; color:#6b7280; font-size:14px;">Teléfono</td>
-        <td style="padding:6px 0; font-size:14px; font-weight:600;">{guest_phone}</td>
+        <td style="padding:6px 0; font-size:14px; font-weight:600;">{f'<a href="{wa_url}" style="color:#111827; text-decoration:underline;">{guest_phone}</a>' if wa_url else guest_phone}</td>
       </tr>""" if guest_phone else ""
 
     wa_button = f"""

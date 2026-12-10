@@ -334,7 +334,9 @@ export default function BookingPage() {
             </div>
             {clinic.phone && (
               <a
-                href={`https://wa.me/${clinic.phone.replace(/\D/g, "")}`}
+                href={`https://wa.me/${clinic.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                  `Hola, soy ${name.trim()}. Hice una reserva online (smileosapp.com) para el ${formatDate(confirmed.date)} a las ${confirmed.time} con ${confirmed.dentist} y necesito cambiarla.`
+                )}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`inline-flex items-center gap-1.5 text-xs mt-4 hover:underline ${muted}`}
