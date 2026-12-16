@@ -112,7 +112,7 @@ class TransactionCreate(BaseModel):
     quantity: int = 1
     sessions: int = 1
     scale_fees_by_quantity: bool = True
-    fee_multiplier: int | None = None
+    fee_multiplier: float | None = None
     operational_cost_override: float | None = None
     doctor_id: str | None = None
     invoice_number: str | None = None
@@ -134,7 +134,7 @@ class TransactionUpdate(BaseModel):
     quantity: int | None = None
     sessions: int | None = None
     scale_fees_by_quantity: bool | None = None
-    fee_multiplier: int | None = None
+    fee_multiplier: float | None = None
     operational_cost_override: float | None = None
     doctor_id: str | None = None
     invoice_number: str | None = None

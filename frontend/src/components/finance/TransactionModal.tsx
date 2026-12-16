@@ -120,8 +120,8 @@ function fmt(n: number) {
 // ─── Summary Card ─────────────────────────────────────────────────────────────
 
 function feeQtyOf(feeMult: string, qty: number): number {
-  const n = parseInt(feeMult);
-  return !isNaN(n) && n >= 1 ? n : qty;
+  const n = parseFloat(feeMult.replace(",", "."));
+  return !isNaN(n) && n > 0 ? n : qty;
 }
 
 export interface PatientRef { id: string; name: string }
@@ -1034,11 +1034,11 @@ export default function TransactionModal({ type, year, month, exchangeRate, edit
                     </div>
                     <div className="w-28 shrink-0">
                       <label className="block text-xs font-medium text-slate-600 dark:text-gray-400 mb-1">Hon. y C. fijos ×</label>
-                      <input type="number" min="1" step="1" value={form.fee_mult}
+                      <input type="number" min="0.1" step="any" value={form.fee_mult}
                         placeholder={String(qty)}
                         onChange={(e) => set("fee_mult", e.target.value)}
                         className="w-full rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        title="Cuántas veces se cuentan honorarios y costos fijos (1, 2, 3…). Vacío = igual a la cantidad." />
+                        title="Cuántas veces se cuentan honorarios y costos fijos (1, 1.5, 2…). Vacío = igual a la cantidad." />
                     </div>
                     {!form.appointment_id && (
                       <div className="w-24 shrink-0">
