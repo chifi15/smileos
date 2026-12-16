@@ -1,5 +1,6 @@
 "use client";
 
+import { useCostosClipboard } from "@/stores/costos-clipboard.store";
 import { use, useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -1468,7 +1469,8 @@ export default function TreatmentDetailPage({
 
   const [editName, setEditName] = useState(false);
   const [nameValue, setNameValue] = useState("");
-  const [clipboard, setClipboard] = useState<{ materials: MaterialUsage[]; name: string; sourceAptId: string } | null>(null);
+  const clipboard = useCostosClipboard((s) => s.clipboard);
+  const setClipboard = useCostosClipboard((s) => s.setClipboard);
 
   function handlePaste(aptId: string, mode: "replace" | "merge") {
     if (!clipboard || !treatment) return;
