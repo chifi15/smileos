@@ -575,24 +575,24 @@ export default function CostosPage() {
 
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-800 dark:text-white">Costos Operativos</h1>
           <p className="text-sm text-slate-500 dark:text-gray-400 mt-0.5">Calcula y compara el costo por tratamiento dividido por citas</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/costos/precios-ideales">
-            <Button variant="secondary" size="sm"><Target size={15} /> Precios ideales</Button>
+            <Button variant="secondary" size="sm" className="px-4 whitespace-nowrap"><Target size={15} /> Precios ideales</Button>
           </Link>
           <Link href="/costos/honorarios">
-            <Button variant="secondary" size="sm"><BadgeDollarSign size={15} /> Honorarios</Button>
+            <Button variant="secondary" size="sm" className="px-4 whitespace-nowrap"><BadgeDollarSign size={15} /> Honorarios</Button>
           </Link>
           <Link href="/costos/costos-fijos">
-            <Button variant="secondary" size="sm"><Package size={15} /> Costos fijos</Button>
+            <Button variant="secondary" size="sm" className="px-4 whitespace-nowrap"><Package size={15} /> Costos fijos</Button>
           </Link>
-          <Button variant="secondary" size="sm" onClick={() => exportTreatmentsToCSV(treatments, products)} disabled={treatments.length === 0}><Download size={15} /> Exportar CSV</Button>
-          <Button variant="secondary" size="sm" onClick={() => setShowImport(true)}><Upload size={15} /> Importar CSV</Button>
-          <Button size="sm" onClick={() => setShowModal(true)}><Plus size={15} /> Nuevo tratamiento</Button>
+          <Button variant="secondary" size="sm" className="px-4 whitespace-nowrap" onClick={() => exportTreatmentsToCSV(treatments, products)} disabled={treatments.length === 0}><Download size={15} /> Exportar CSV</Button>
+          <Button variant="secondary" size="sm" className="px-4 whitespace-nowrap" onClick={() => setShowImport(true)}><Upload size={15} /> Importar CSV</Button>
+          <Button size="sm" className="px-4 whitespace-nowrap" onClick={() => setShowModal(true)}><Plus size={15} /> Nuevo tratamiento</Button>
         </div>
       </div>
 

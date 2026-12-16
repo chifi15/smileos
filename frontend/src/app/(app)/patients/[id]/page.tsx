@@ -50,7 +50,7 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-xs text-slate-400 dark:text-gray-500">{label}</span>
-      <span className="text-sm text-slate-800 dark:text-gray-200">{value ?? "—"}</span>
+      <span className="whitespace-pre-wrap text-sm text-slate-800 dark:text-gray-200">{value ?? "—"}</span>
     </div>
   );
 }
