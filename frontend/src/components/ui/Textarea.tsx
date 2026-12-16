@@ -1,13 +1,29 @@
-import { TextareaHTMLAttributes, forwardRef } from "react";
+import { TextareaHTMLAttributes, forwardRef, useCallback, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
   error?: string;
+  /** Crece en vertical según el contenido (hasta maxAutoHeight px). */
+  autoGrow?: boolean;
+  maxAutoHeight?: number;
 }
 
 const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ label, error, className, id, ...props }, ref) => {
+  ({ label, error, className, id, autoGrow, maxAutoHeight = 480, ...props }, ref) => {
+    const innerRef = useRef<HTMLTextAreaElement | null>(null);
+    const setRefs = useCallback((el: HTMLTextAreaElement | null) => {
+      innerRef.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    }, [ref]);
+    useEffect(() => {
+      const el = innerRef.current;
+      if (!autoGrow || !el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, maxAutoHeight)}px`;
+      el.style.overflowY = el.scrollHeight > maxAutoHeight ? "auto" : "hidden";
+    }, [autoGrow, maxAutoHeight, props.value]);
     const inputId = id ?? label?.toLowerCase().replace(/\s/g, "-");
 
     return (
@@ -18,7 +34,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           </label>
         )}
         <textarea
-          ref={ref}
+          ref={setRefs}
           id={inputId}
           className={cn(
             "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900",

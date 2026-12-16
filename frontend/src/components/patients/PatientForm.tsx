@@ -359,9 +359,10 @@ export default function PatientForm({
             label="Condiciones médicas"
             value={values.medical_conditions}
             onChange={field("medical_conditions")}
-            rows={8}
+            rows={3}
+            autoGrow
             placeholder="Diabetes, hipertensión..."
-            className="sm:col-span-2 min-h-[10rem] resize-y"
+            className="sm:col-span-2"
           />
           <Textarea
             label="Medicamentos actuales"
