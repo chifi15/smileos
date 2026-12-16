@@ -1066,7 +1066,37 @@ function EditableAppointment({
     const oldIndex = apt.materials.findIndex((m) => m.productId === activeId);
     const newIndex = apt.materials.findIndex((m) => m.productId === overId);
     if (oldIndex === -1 || newIndex === -1) return;
+    // Si el material arrastrado está seleccionado junto con otros, se mueve todo el grupo
+    if (selectedMaterials.size > 1 && selectedMaterials.has(activeId)) {
+      const phase = activeMat.phase ?? null;
+      const inBlock = (m: ApiMaterial) => selectedMaterials.has(m.productId) && (m.phase ?? null) === phase;
+      if (inBlock(overMat)) return;
+      const block = apt.materials.filter(inBlock);
+      const rest = apt.materials.filter((m) => !inBlock(m));
+      const overIdxInRest = rest.findIndex((m) => m.productId === overId);
+      const insertAt = oldIndex < newIndex ? overIdxInRest + 1 : overIdxInRest;
+      onUpdateApt({ materials: [...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)] });
+      return;
+    }
     onUpdateApt({ materials: arrayMove(apt.materials, oldIndex, newIndex) });
+  }
+
+  // Sube o baja un lugar todos los materiales seleccionados (conservando su orden entre sí)
+  function shiftSelected(dir: -1 | 1) {
+    const mats = [...apt.materials];
+    const sel = (m: ApiMaterial) => selectedMaterials.has(m.productId);
+    const idxs = mats.map((_, i) => i);
+    const order = dir === -1 ? idxs : idxs.reverse();
+    let changed = false;
+    for (const i of order) {
+      const j = i + dir;
+      if (j < 0 || j >= mats.length) continue;
+      if (sel(mats[i]) && !sel(mats[j]) && (mats[i].phase ?? null) === (mats[j].phase ?? null)) {
+        [mats[i], mats[j]] = [mats[j], mats[i]];
+        changed = true;
+      }
+    }
+    if (changed) onUpdateApt({ materials: mats });
   }
 
   return (
@@ -1373,6 +1403,12 @@ function EditableAppointment({
               </span>
               <button onClick={copySelected} className="flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
                 <Copy size={12} /> Copiar seleccionados
+              </button>
+              <button onClick={() => shiftSelected(-1)} title="Subir seleccionados" className="flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
+                <ChevronUp size={13} /> Subir
+              </button>
+              <button onClick={() => shiftSelected(1)} title="Bajar seleccionados" className="flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
+                <ChevronDown size={13} /> Bajar
               </button>
               {allApts.length > 1 && (
                 <div className="relative">
