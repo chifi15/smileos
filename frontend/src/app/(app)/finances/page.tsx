@@ -77,6 +77,32 @@ const MONTHS_ES = [
 
 // ─── Date input DD/MM/AAAA ────────────────────────────────────────────────────
 
+function procedureNames(
+  tx: { cost_treatment?: { name: string } | null; procedure?: { name: string } | null; extra_procedures?: { cost_treatment_id?: string; procedure_id?: string }[] | null },
+  treatments: ApiTreatment[],
+): string[] {
+  const names: string[] = [];
+  const main = tx.cost_treatment?.name ?? tx.procedure?.name;
+  if (main) names.push(main);
+  for (const ep of tx.extra_procedures ?? []) {
+    const id = ep.cost_treatment_id ?? ep.procedure_id;
+    const name = treatments.find((t) => t.id === id)?.name;
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+function ProcedureCell({ names }: { names: string[] }) {
+  if (names.length === 0) return <>—</>;
+  return (
+    <>
+      {names.map((n, i) => (
+        <div key={i}>{n}</div>
+      ))}
+    </>
+  );
+}
+
 function fmt(n: number) {
   return new Intl.NumberFormat("es-NI", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 }
@@ -465,7 +491,7 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
         normalizeSearch(tx.patient?.full_name ?? "").includes(q) ||
         normalizeSearch(tx.description ?? "").includes(q) ||
         normalizeSearch(tx.invoice_number ?? "").includes(q) ||
-        normalizeSearch(tx.cost_treatment?.name ?? tx.procedure?.name ?? "").includes(q) ||
+        normalizeSearch(procedureNames(tx, apiTreatments).join(" ")).includes(q) ||
         normalizeSearch(tx.notes ?? "").includes(q) ||
         normalizeSearch(ALL_CATEGORY_LABELS[tx.category] ?? dynamicCategoryLabels[tx.category] ?? tx.category).includes(q)
       );
@@ -702,7 +728,7 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
                           <span className="text-slate-400 dark:text-gray-500">—</span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-slate-500 dark:text-gray-400 text-xs">{tx.cost_treatment?.name ?? tx.procedure?.name ?? "—"}</td>
+                      <td className="px-3 py-3 text-slate-500 dark:text-gray-400 text-xs"><ProcedureCell names={procedureNames(tx, apiTreatments)} /></td>
                       <td className="px-3 py-3 text-slate-500 dark:text-gray-400 text-xs">{tx.invoice_number ?? "—"}</td>
                       <td className={`px-3 py-3 text-right font-mono text-sm font-semibold ${
                         tx.type === "ingreso" ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"
@@ -798,6 +824,7 @@ function PatientTransactionsModal({ patientId, patientName, onClose }: {
 }) {
   useEscapeKey(onClose);
   const { data: txs = [], isLoading } = usePatientTransactions(patientId);
+  const { data: apiTreatments = [] } = useCostTreatments();
 
   const totalIngresos = txs.filter(t => t.type === "ingreso").reduce((s, t) => s + t.amount_cordobas, 0);
   const totalEgresos = txs.filter(t => t.type === "egreso").reduce((s, t) => s + t.amount_cordobas, 0);
@@ -869,7 +896,7 @@ function PatientTransactionsModal({ patientId, patientName, onClose }: {
                       {tx.description}
                     </td>
                     <td className="px-5 py-3 text-xs text-slate-500 dark:text-gray-400">
-                      {tx.cost_treatment?.name ?? tx.procedure?.name ?? "—"}
+                      <ProcedureCell names={procedureNames(tx, apiTreatments)} />
                     </td>
                     <td className={`px-5 py-3 text-right font-mono text-sm font-semibold ${
                       tx.type === "ingreso" ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"
