@@ -105,6 +105,7 @@ class TransactionCreate(BaseModel):
     description: str
     original_amount: float
     original_currency: str = "NIO"
+    exchange_rate: float | None = None
     patient_id: str | None = None
     procedure_id: str | None = None
     cost_treatment_id: str | None = None
@@ -127,6 +128,7 @@ class TransactionUpdate(BaseModel):
     description: str | None = None
     original_amount: float | None = None
     original_currency: str | None = None
+    exchange_rate: float | None = None
     patient_id: str | None = None
     procedure_id: str | None = None
     cost_treatment_id: str | None = None

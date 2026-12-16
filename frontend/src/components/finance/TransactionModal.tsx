@@ -217,6 +217,7 @@ interface FormState {
   description: string;
   original_amount: string;
   original_currency: "NIO" | "USD";
+  exchange_rate: string; // tasa C$/USD de esta transacción; "" = tasa actual
   patient: PatientRef | null;
   cost_treatment_id: string;
   appointment_id: string;
@@ -240,6 +241,7 @@ function emptyForm(type: FinanceType): FormState {
     description: "",
     original_amount: "",
     original_currency: "NIO",
+    exchange_rate: "",
     patient: null,
     cost_treatment_id: "",
     appointment_id: "",
@@ -261,6 +263,7 @@ function formFromTx(tx: FinanceTransaction): FormState {
     description: tx.description,
     original_amount: String(tx.original_amount ?? tx.amount_cordobas),
     original_currency: (tx.original_currency as "NIO" | "USD") ?? "NIO",
+    exchange_rate: tx.exchange_rate_used ? String(tx.exchange_rate_used) : "",
     patient: tx.patient ? { id: tx.patient.id, name: tx.patient.full_name } : null,
     cost_treatment_id: tx.cost_treatment_id ?? "",
     appointment_id: tx.cost_appointment_id ?? "",
@@ -528,9 +531,10 @@ export default function TransactionModal({ type, year, month, exchangeRate, edit
     setForm((f) => ({ ...f, [key]: val }));
   }
 
+  const effectiveRate = parseFloat(form.exchange_rate) > 0 ? parseFloat(form.exchange_rate) : exchangeRate;
   const amountNIO =
     form.original_currency === "USD" && form.original_amount
-      ? parseFloat(form.original_amount || "0") * exchangeRate
+      ? parseFloat(form.original_amount || "0") * effectiveRate
       : parseFloat(form.original_amount || "0");
 
   async function handleSubmit(e: React.FormEvent) {
@@ -589,6 +593,7 @@ export default function TransactionModal({ type, year, month, exchangeRate, edit
         description: form.description.trim(),
         original_amount: parseFloat(form.original_amount),
         original_currency: form.original_currency,
+        exchange_rate: form.original_currency === "USD" && parseFloat(form.exchange_rate) > 0 ? parseFloat(form.exchange_rate) : undefined,
         transaction_date: form.transaction_date,
         patient_id: form.patient?.id ?? null,
         cost_treatment_id: form.cost_treatment_id || null,
@@ -634,6 +639,7 @@ export default function TransactionModal({ type, year, month, exchangeRate, edit
       description: form.description.trim(),
       original_amount: parseFloat(form.original_amount),
       original_currency: form.original_currency,
+        exchange_rate: form.original_currency === "USD" && parseFloat(form.exchange_rate) > 0 ? parseFloat(form.exchange_rate) : undefined,
       transaction_date: form.transaction_date,
       doctor_id: form.doctor_id || null,
     };
@@ -746,10 +752,21 @@ export default function TransactionModal({ type, year, month, exchangeRate, edit
             </div>
           </div>
 
-          {form.original_currency === "USD" && form.original_amount && (
-            <p className="text-xs text-slate-500 -mt-2">
-              ≈ C$ {fmt(amountNIO)} (tasa: C${fmt(exchangeRate)}/USD)
-            </p>
+          {form.original_currency === "USD" && (
+            <div className="-mt-2 space-y-1">
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-600 dark:text-gray-400 whitespace-nowrap">Tasa de cambio (C$/USD)</label>
+                <input type="number" step="0.0001" min="0" value={form.exchange_rate}
+                  onChange={(e) => set("exchange_rate", e.target.value)}
+                  placeholder={isEdit ? String(exchangeRate) : `${exchangeRate} (actual)`}
+                  className="w-32 rounded-lg border border-slate-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+              {form.original_amount && (
+                <p className="text-xs text-slate-500">
+                  ≈ C$ {fmt(amountNIO)} (tasa: C${fmt(effectiveRate)}/USD)
+                </p>
+              )}
+            </div>
           )}
 
           {!isIngreso && (

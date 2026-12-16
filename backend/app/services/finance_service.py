@@ -213,7 +213,8 @@ async def create_transaction(
     exchange_rate = None
 
     if currency == "USD":
-        exchange_rate = await get_exchange_rate(db, clinic_id)
+        _rate_in = data.get("exchange_rate")
+        exchange_rate = Decimal(str(_rate_in)) if _rate_in else await get_exchange_rate(db, clinic_id)
         amount_nio = original_amount * exchange_rate
     else:
         amount_nio = original_amount
@@ -663,7 +664,14 @@ async def update_transaction(
         _raw_edit = data.get("original_amount")
         original_amount = Decimal(str(_raw_edit if _raw_edit is not None else (tx.original_amount if tx.original_amount is not None else tx.amount_cordobas)))
         if currency == "USD":
-            exchange_rate = await get_exchange_rate(db, clinic_id)
+            _rate_in = data.get("exchange_rate")
+            if _rate_in:
+                exchange_rate = Decimal(str(_rate_in))
+            elif tx.original_currency == "USD" and tx.exchange_rate_used:
+                # conserva la tasa con la que se registró originalmente
+                exchange_rate = Decimal(str(tx.exchange_rate_used))
+            else:
+                exchange_rate = await get_exchange_rate(db, clinic_id)
             tx.amount_cordobas = round(original_amount * exchange_rate, 2)
             tx.exchange_rate_used = exchange_rate
         else:

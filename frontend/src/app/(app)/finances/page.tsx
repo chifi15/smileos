@@ -708,6 +708,11 @@ function TransactionsTab({ year, month }: { year: number; month: number }) {
                         tx.type === "ingreso" ? "text-green-700 dark:text-green-400" : "text-red-600 dark:text-red-400"
                       }`}>
                         C${fmt(tx.amount_cordobas)}
+                        {tx.original_currency === "USD" && tx.original_amount != null && (
+                          <div className="text-[10px] font-normal text-slate-400 dark:text-gray-500 whitespace-nowrap">
+                            US${fmt(tx.original_amount)}{tx.exchange_rate_used ? ` × ${fmt(tx.exchange_rate_used)}` : ""}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-3 text-right font-mono text-xs text-amber-700 dark:text-amber-400 whitespace-nowrap min-w-[115px]">
                         {tx.operational_cost_snapshot ? `C$${fmt(tx.operational_cost_snapshot)}` : "—"}

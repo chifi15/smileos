@@ -721,6 +721,7 @@ export interface TransactionCreatePayload {
   description: string;
   original_amount: number;
   original_currency: "NIO" | "USD";
+  exchange_rate?: number;
   patient_id?: string;
   procedure_id?: string;
   cost_treatment_id?: string;
