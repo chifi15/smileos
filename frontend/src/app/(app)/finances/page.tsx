@@ -5,6 +5,7 @@ import TransactionModal from "@/components/finance/TransactionModal";
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { colorForProduct, materialColor, altFinanceColor } from "@/lib/material-colors";
 import { useCostTreatments, useCostProducts, type ApiTreatment } from "@/hooks/useCostos";
+import { procedureNames } from "@/lib/finance-procedures";
 import {
   TrendingUp,
   TrendingDown,
@@ -76,21 +77,6 @@ const MONTHS_ES = [
 ];
 
 // ─── Date input DD/MM/AAAA ────────────────────────────────────────────────────
-
-function procedureNames(
-  tx: { cost_treatment?: { name: string } | null; procedure?: { name: string } | null; extra_procedures?: { cost_treatment_id?: string; procedure_id?: string }[] | null },
-  treatments: ApiTreatment[],
-): string[] {
-  const names: string[] = [];
-  const main = tx.cost_treatment?.name ?? tx.procedure?.name;
-  if (main) names.push(main);
-  for (const ep of tx.extra_procedures ?? []) {
-    const id = ep.cost_treatment_id ?? ep.procedure_id;
-    const name = treatments.find((t) => t.id === id)?.name;
-    if (name) names.push(name);
-  }
-  return names;
-}
 
 function ProcedureCell({ names }: { names: string[] }) {
   if (names.length === 0) return <>—</>;

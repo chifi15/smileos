@@ -17,6 +17,23 @@ from app.models.finance import FinanceTransaction
 from app.models.costos import CostProduct, CostTreatment, CostProductLot
 from app.models.photo import PatientPhoto
 
+async def _treatment_names(db: AsyncSession, clinic_id) -> dict[str, str]:
+    res = await db.execute(select(CostTreatment.id, CostTreatment.name).where(CostTreatment.clinic_id == clinic_id))
+    return {str(i): n for i, n in res.all()}
+
+
+def _all_procedure_names(tx, names: dict[str, str]) -> list[str]:
+    """Tratamiento principal + los extra de la transacción."""
+    out = []
+    if tx.procedure_display_name:
+        out.append(tx.procedure_display_name)
+    for ep in tx.extra_procedures or []:
+        n = names.get(str(ep.get("cost_treatment_id") or ep.get("procedure_id") or ""))
+        if n:
+            out.append(n)
+    return out
+
+
 router = APIRouter(prefix="/export", tags=["Export"])
 
 
@@ -122,6 +139,7 @@ async def export_backup(
         .order_by(FinanceTransaction.transaction_date.desc())
     )
     txs = result.scalars().all()
+    tr_names = await _treatment_names(db, clinic_id)
 
     ws = wb.create_sheet("Finanzas")
     cols = [
@@ -132,7 +150,7 @@ async def export_backup(
     _header_row(ws, 1, cols)
     for i, tx in enumerate(txs, 2):
         patient_name = f"{tx.patient.first_name} {tx.patient.last_name}" if tx.patient else ""
-        proc_name = tx.procedure_display_name or ""
+        proc_name = ", ".join(_all_procedure_names(tx, tr_names))
         row = [
             _fmt_date(tx.transaction_date),
             "Ingreso" if tx.type == "ingreso" else "Egreso",
@@ -373,6 +391,7 @@ async def export_json(
         .order_by(FinanceTransaction.transaction_date.desc())
     )
     txs = result.scalars().all()
+    tr_names = await _treatment_names(db, clinic_id)
     transactions_data = []
     for tx in txs:
         transactions_data.append({
@@ -387,7 +406,7 @@ async def export_json(
             "patient_id": _str(tx.patient_id),
             "patient_name": f"{tx.patient.first_name} {tx.patient.last_name}" if tx.patient else None,
             "procedure_id": _str(tx.cost_treatment_id or tx.procedure_id),
-            "procedure_name": tx.procedure_display_name,
+            "procedure_name": ", ".join(_all_procedure_names(tx, tr_names)) or None,
             "procedure_quantity": tx.procedure_quantity,
             "operational_cost_snapshot": float(tx.operational_cost_snapshot) if tx.operational_cost_snapshot else None,
             "invoice_number": tx.invoice_number,

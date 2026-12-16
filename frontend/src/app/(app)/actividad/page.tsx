@@ -7,7 +7,8 @@ import { es } from "date-fns/locale";
 import { Activity, ChevronLeft, ChevronRight, Filter, X, Receipt, TrendingUp, TrendingDown, User, Calendar, FileText, Stethoscope, DollarSign, Package, RotateCcw } from "lucide-react";
 import { useAuditFeed } from "@/hooks/useAudit";
 import { useTransaction, useCreateTransaction } from "@/hooks/useFinances";
-import { useCostProducts, useUpdateCostProductStock } from "@/hooks/useCostos";
+import { useCostProducts, useUpdateCostProductStock, useCostTreatments } from "@/hooks/useCostos";
+import { procedureNames } from "@/lib/finance-procedures";
 import Spinner from "@/components/ui/Spinner";
 import type { ReactNode } from "react";
 import type { AuditLog, AuditLogChanges, FinanceTransaction } from "@/types";
@@ -137,6 +138,7 @@ function FinanceDetailModal({ entry, onClose }: { entry: AuditLog; onClose: () =
     !isDeleted && entry.resource_id ? entry.resource_id : null
   );
   const { data: products = [] } = useCostProducts();
+  const { data: apiTreatments = [] } = useCostTreatments();
   const updateStock = useUpdateCostProductStock();
 
   const tx: FinanceTransaction | null = liveTx ?? snapshotTx;
@@ -253,9 +255,7 @@ function FinanceDetailModal({ entry, onClose }: { entry: AuditLog; onClose: () =
                 {tx.patient && (
                   <Row icon={<User size={14} />} label="Paciente" value={tx.patient.full_name} />
                 )}
-                {(tx.cost_treatment || tx.procedure) && (
-                  <Row icon={<Stethoscope size={14} />} label="Procedimiento" value={tx.cost_treatment?.name ?? tx.procedure!.name} />
-                )}
+                {procedureNames(tx, apiTreatments).length > 0 && <Row icon={<Stethoscope size={14} />} label="Procedimiento" value={procedureNames(tx, apiTreatments).join("\n")} />}
                 {tx.doctor && (
                   <Row icon={<User size={14} />} label="Doctor" value={tx.doctor.full_name} />
                 )}
@@ -348,7 +348,7 @@ function Row({ icon, label, value }: { icon: ReactNode; label: string; value: st
       <span className="mt-0.5 text-slate-400 dark:text-gray-500 shrink-0">{icon}</span>
       <div className="flex-1 min-w-0">
         <p className="text-[10px] text-slate-400 dark:text-gray-500 uppercase tracking-wide leading-none mb-0.5">{label}</p>
-        <p className="text-sm text-slate-700 dark:text-gray-200 break-words">{value}</p>
+        <p className="whitespace-pre-line text-sm text-slate-700 dark:text-gray-200 break-words">{value}</p>
       </div>
     </div>
   );
