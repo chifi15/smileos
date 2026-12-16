@@ -18,6 +18,7 @@ import {
   Package,
   AlertCircle,
   Merge,
+  MoveRight,
   Copy,
   ClipboardPaste,
   GripVertical,
@@ -893,6 +894,7 @@ function EditableAppointment({
   onDuplicate,
   onUpdateApt,
   onMerge,
+  onMoveMaterials,
 }: {
   treatmentId: string;
   detail: ReturnType<typeof calculateTreatmentCosts>["appointmentCosts"][number];
@@ -907,6 +909,7 @@ function EditableAppointment({
   onDuplicate: (aptId: string) => void;
   onUpdateApt: (data: { name?: string; materials?: ApiMaterial[] }) => void;
   onMerge: (sourceId: string) => void;
+  onMoveMaterials: (sourceAptId: string, targetAptId: string, productIds: string[]) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: apt.id });
   const dragStyle = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
@@ -916,6 +919,7 @@ function EditableAppointment({
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
   const [editName, setEditName] = useState(false);
   const [editNameValue, setEditNameValue] = useState("");
   const [editQty, setEditQty] = useState<string | null>(null);
@@ -1370,6 +1374,30 @@ function EditableAppointment({
               <button onClick={copySelected} className="flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
                 <Copy size={12} /> Copiar seleccionados
               </button>
+              {allApts.length > 1 && (
+                <div className="relative">
+                  <button onClick={() => setMoveOpen((v) => !v)} className="flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300">
+                    <MoveRight size={12} /> Mover a otra cita
+                  </button>
+                  {moveOpen && (
+                    <div className="absolute bottom-full left-0 mb-1 z-20 min-w-[200px] max-h-60 overflow-y-auto rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-lg py-1">
+                      {[...allApts].sort((a, b) => a.sort_order - b.sort_order).filter((a) => a.id !== apt.id).map((a) => (
+                        <button
+                          key={a.id}
+                          onClick={() => {
+                            onMoveMaterials(apt.id, a.id, Array.from(selectedMaterials));
+                            setMoveOpen(false);
+                            setSelectedMaterials(new Set());
+                          }}
+                          className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 dark:text-gray-200 hover:bg-slate-50 dark:hover:bg-gray-700"
+                        >
+                          {a.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <button onClick={deleteSelected} className="flex items-center gap-1.5 text-xs font-medium text-red-500 hover:text-red-600">
                 <Trash2 size={12} /> Eliminar seleccionados
               </button>
@@ -1484,6 +1512,28 @@ export default function TreatmentDetailPage({
       newMaterials = [...apt.materials, ...clipboard.materials.filter((m) => !existingIds.has(m.productId))];
     }
     updateApt.mutate({ treatmentId: id, aptId, materials: newMaterials });
+  }
+
+  async function handleMoveMaterials(sourceAptId: string, targetAptId: string, productIds: string[]) {
+    if (!treatment) return;
+    const source = treatment.appointments.find((a) => a.id === sourceAptId);
+    const target = treatment.appointments.find((a) => a.id === targetAptId);
+    if (!source || !target) return;
+    const ids = new Set(productIds);
+    const moving = source.materials.filter((m) => ids.has(m.productId));
+    if (moving.length === 0) return;
+    const targetIds = new Set(target.materials.map((m) => m.productId));
+    // Primero se agregan al destino y después se quitan del origen, para no perder nada si algo falla
+    await updateApt.mutateAsync({
+      treatmentId: id,
+      aptId: targetAptId,
+      materials: [...target.materials, ...moving.filter((m) => !targetIds.has(m.productId))],
+    });
+    await updateApt.mutateAsync({
+      treatmentId: id,
+      aptId: sourceAptId,
+      materials: source.materials.filter((m) => !ids.has(m.productId)),
+    });
   }
 
   const aptSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
@@ -1634,6 +1684,7 @@ export default function TreatmentDetailPage({
                   onDuplicate={(aptId) => duplicateAppointment.mutate({ treatmentId: id, aptId })}
                   onUpdateApt={(data) => updateApt.mutate({ treatmentId: id, aptId: apt.id, ...data })}
                   onMerge={(sourceId) => mergeMutation.mutate({ treatmentId: id, targetId: apt.id, sourceId })}
+                  onMoveMaterials={handleMoveMaterials}
                 />
               );
             })}
